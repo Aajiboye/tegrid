@@ -62,6 +62,22 @@ export class MessagingController {
     return adaptResponse(messages, 'Job messages retrieved successfully');
   }
 
+  @Get('jobs/:jobRequestId/chat-participants')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard)
+  @ApiOperation({ summary: 'Get chat participants for a job' })
+  @ApiResponse({ description: 'Chat participants retrieved' })
+  async getChatParticipants(
+    @user() currentUser: any,
+    @Param('jobRequestId') jobRequestId: string,
+  ) {
+    const participants = await this.messagingService.getChatParticipants(
+      jobRequestId,
+      currentUser._id.toString(),
+    );
+    return adaptResponse(participants, 'Chat participants retrieved successfully');
+  }
+
   @Get('messages/inbox')
   @ApiBearerAuth()
   @UseGuards(AuthGuard)
@@ -98,6 +114,16 @@ export class MessagingController {
       parseInt(limit, 10) || 20,
     );
     return adaptResponse(messages, 'Conversation retrieved successfully');
+  }
+
+  @Get('messages/unread-count')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard)
+  @ApiOperation({ summary: 'Get unread message count for current user' })
+  @ApiResponse({ description: 'Unread count retrieved' })
+  async getUnreadCount(@user() currentUser: any) {
+    const count = await this.messagingService.getUnreadCount(currentUser._id.toString());
+    return adaptResponse({ count }, 'Unread count retrieved successfully');
   }
 
   @Patch('messages/:messageId/read')

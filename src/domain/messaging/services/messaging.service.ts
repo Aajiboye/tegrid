@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Model, Types } from 'mongoose';
@@ -8,6 +8,8 @@ import { Message, MessageType } from '../models/message.model';
 import { HomeOwner } from '../../identity/models/home-owner-user.model';
 import { TradePerson } from '../../identity/models/trade-person-user.model';
 import { UserType } from '../../identity/enums/user-types.enum';
+import { NotificationService } from '../../notifications/services/notification.service';
+import { JobRequest } from '../../jobs/models/job-request.model';
 
 type UserProfile = {
   _id: string;
@@ -23,7 +25,9 @@ export class MessagingService {
     private readonly messageRepo: MessageRepository,
     @InjectModel(HomeOwner.name) private readonly homeOwnerModel: Model<HomeOwner>,
     @InjectModel(TradePerson.name) private readonly tradePersonModel: Model<TradePerson>,
+    @InjectModel(JobRequest.name) private readonly jobRequestModel: Model<JobRequest>,
     private readonly eventEmitter: EventEmitter2,
+    private readonly notificationService: NotificationService,
   ) {}
 
   private mapToDto(doc: any, senderProfile?: UserProfile, recipientProfile?: UserProfile) {
@@ -46,6 +50,24 @@ export class MessagingService {
 
   private emitMessageCreated(message: any) {
     this.eventEmitter.emit('message.created', message);
+  }
+
+  private async createMessageNotification(
+    recipientId: string,
+    recipientType: string,
+    senderName: string,
+    content: string,
+    messageId: string,
+  ): Promise<void> {
+    await this.notificationService.create({
+      userId: recipientId,
+      userType: recipientType,
+      type: 'NEW_MESSAGE',
+      title: `New message from ${senderName}`,
+      message: content.length > 120 ? content.substring(0, 117) + '...' : content,
+      data: { messageId },
+      sendPush: true,
+    });
   }
 
   private getModelForUserType(userType: string): Model<HomeOwner | TradePerson> | null {
@@ -128,6 +150,11 @@ export class MessagingService {
     });
     const [mapped] = await this.mapMessagesWithProfiles([message]);
     this.emitMessageCreated(mapped);
+
+    // Create notification for recipient
+    const senderName = mapped.senderProfile?.userName || mapped.sender;
+    await this.createMessageNotification(recipientId, recipientType, senderName, content, mapped._id);
+
     return mapped;
   }
 
@@ -150,6 +177,11 @@ export class MessagingService {
     });
     const [mapped] = await this.mapMessagesWithProfiles([message]);
     this.emitMessageCreated(mapped);
+
+    // Create notification for recipient
+    const senderName = mapped.senderProfile?.userName || mapped.sender;
+    await this.createMessageNotification(recipientId, recipientType, senderName, content, mapped._id);
+
     return mapped;
   }
 
@@ -210,6 +242,60 @@ export class MessagingService {
     response.hasPrevious = page > 1;
     response.data = await this.mapMessagesWithProfiles(items);
     return response;
+  }
+
+  async getUnreadCount(userId: string): Promise<number> {
+    return this.messageRepo.countUnread(userId);
+  }
+
+  async getChatParticipants(jobRequestId: string, currentUserId: string): Promise<UserProfile[]> {
+    const job = await this.jobRequestModel.findById(jobRequestId).lean();
+    if (!job) {
+      throw new NotFoundException('Job request not found');
+    }
+
+    // Only participants of the job can see the participant list
+    const isHomeOwner = job.createdBy.toString() === currentUserId;
+    const isTradesPerson = job.tradespersonId?.toString() === currentUserId;
+    if (!isHomeOwner && !isTradesPerson) {
+      throw new ForbiddenException('You are not a participant in this job');
+    }
+
+    const participants: UserProfile[] = [];
+
+    // Load homeowner profile
+    const homeOwner = await this.homeOwnerModel
+      .findById(job.createdBy)
+      .select('email userName profileAvatar userType')
+      .lean();
+    if (homeOwner) {
+      participants.push({
+        _id: homeOwner._id.toString(),
+        userName: homeOwner.userName,
+        email: homeOwner.email,
+        profileAvatar: homeOwner.profileAvatar,
+        userType: UserType.HomeOwner,
+      });
+    }
+
+    // Load tradesperson profile if assigned
+    if (job.tradespersonId) {
+      const tradesPerson = await this.tradePersonModel
+        .findById(job.tradespersonId)
+        .select('email userName profileAvatar userType')
+        .lean();
+      if (tradesPerson) {
+        participants.push({
+          _id: tradesPerson._id.toString(),
+          userName: tradesPerson.userName,
+          email: tradesPerson.email,
+          profileAvatar: tradesPerson.profileAvatar,
+          userType: UserType.TradesPerson,
+        });
+      }
+    }
+
+    return participants;
   }
 
   async markAsRead(messageId: string, userId: string) {

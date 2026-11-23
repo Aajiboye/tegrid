@@ -7,6 +7,7 @@ import { CartItemRepository } from '../repositories/cart-item.repo';
 import { OrderRepository } from '../repositories/order.repo';
 import { OrderItemRepository } from '../repositories/order-item.repo';
 import { StorePaymentRepository } from '../repositories/store-payment.repo';
+import { StorePayment } from '../models/store-payment.model';
 import { RentalReservationRepository } from '../repositories/rental-reservation.repo';
 import { ProductRepository } from '../repositories/product.repo';
 import { ShippingAddressRepository } from '../repositories/shipping-address.repo';
@@ -142,7 +143,7 @@ export class CheckoutService {
         amountInMinorUnits,
         reference,
         callbackUrl,
-        { orderId: order._id!.toString(), userId, userType },
+        { orderId: order._id!.toString(), cartId: cart._id!.toString(), userId, userType },
       );
     } catch (error) {
       // Rollback order creation on payment init failure
@@ -159,6 +160,7 @@ export class CheckoutService {
       currency: cart.currency,
       status: 'PENDING',
       paystackReference: reference,
+      metadata: { cartId: cart._id!.toString() },
     });
 
     await this.orderRepo.update(order._id!.toString(), { payment: payment._id });
@@ -179,8 +181,6 @@ export class CheckoutService {
       }
     }
 
-    await this.cartRepo.markStatus(cart._id!.toString(), CartStatus.CONVERTED);
-
     return {
       orderId: order._id!.toString(),
       orderNumber,
@@ -200,6 +200,8 @@ export class CheckoutService {
 
     if (payment.status === 'SUCCESS') {
       const order = await this.orderRepo.findById(payment.order.toString());
+      // Still attempt to clean up the cart if not already done
+      await this.releaseCartAndMarkConverted(payment);
       return { order, payment };
     }
 
@@ -220,11 +222,41 @@ export class CheckoutService {
       // Confirm rental reservations to ACTIVE
       await this.rentalReservationRepo.confirmReservationsByOrder(orderId, RentalStatus.ACTIVE);
 
+      // Release cart stock, delete cart items, and mark cart as CONVERTED
+      await this.releaseCartAndMarkConverted(payment);
+
       return { order: updatedOrder, payment: updatedPayment };
     }
 
     await this.storePaymentRepo.updateByReference(reference, 'FAILED');
     throw new BadRequestException('Payment verification failed');
+  }
+
+  private async releaseCartAndMarkConverted(payment: StorePayment): Promise<void> {
+    const cartId = payment.metadata?.cartId;
+    if (!cartId) {
+      return; // No cart to clean up (legacy payments without cartId in metadata)
+    }
+
+    const cart = await this.cartRepo.findById(cartId);
+    if (!cart || cart.status !== CartStatus.ACTIVE) {
+      return; // Already cleaned up or not an active cart
+    }
+
+    // Release stock reserved by cart items
+    const cartItems = await this.cartItemRepo.findByCartRaw(cartId);
+    for (const item of cartItems) {
+      const productId = (item.product as any)?._id?.toString() ?? item.product?.toString();
+      if (item.type === ProductType.PURCHASE) {
+        await this.productRepo.atomicReleasePurchase(productId, item.quantity);
+      } else {
+        await this.productRepo.atomicReleaseRental(productId, item.quantity);
+      }
+    }
+
+    // Delete cart items and mark cart as CONVERTED
+    await this.cartItemRepo.deleteByCart(cartId);
+    await this.cartRepo.markStatus(cartId, CartStatus.CONVERTED);
   }
 
   async handlePaystackWebhook(event: string, data: any): Promise<void> {

@@ -43,5 +43,4 @@ export const StorePaymentSchema = SchemaFactory.createForClass(StorePayment);
 StorePaymentSchema.set('timestamps', true);
 
 StorePaymentSchema.index({ order: 1 });
-StorePaymentSchema.index({ paystackReference: 1 });
 StorePaymentSchema.index({ user: 1, userType: 1 });

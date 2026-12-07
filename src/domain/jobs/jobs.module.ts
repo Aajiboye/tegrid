@@ -46,6 +46,7 @@ import { TradePersonReportingController } from './controllers/trade-person-repor
 import { TradePersonReportingService } from './services/trade-person-reporting.service';
 import { HomeOwnerReportingController } from './controllers/home-owner-reporting.controller';
 import { HomeOwnerReportingService } from './services/home-owner-reporting.service';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
     imports: [
@@ -68,6 +69,7 @@ import { HomeOwnerReportingService } from './services/home-owner-reporting.servi
         forwardRef(() => WalletModule),
         forwardRef(() => MessagingModule),
         NotificationsModule,
+        SettingsModule,
     ],
     providers: [
         JobTypeRepository,

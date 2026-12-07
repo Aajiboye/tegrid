@@ -1,0 +1,2965 @@
+{
+  "info": {
+    "_postman_id": "tegrid-complete-001",
+    "name": "TradeExpertGrid - Complete App",
+    "description": "# TradeExpertGrid — Complete API Collection\n\nComprehensive Postman collection covering the entire TradeExpertGrid application, organized into logical modules for QA testing.\n\n## Quick Start\n\n1. **Environment**: Create/select an environment with `baseUrl` set (default: `http://localhost:8080` or your deployed URL).\n2. **Run Order**: Requests within a folder should generally run top-to-bottom to capture variables. Auth requests must run first. The folder ordering is designed for a logical QA walkthrough.\n3. **Auth**: Login requests auto-store JWT tokens (`homeOwnerToken`, `tradePersonToken`, `adminToken`) into collection variables.\n4. **Variable Chaining**: Most requests capture IDs (e.g. `jobRequestId`, `quotationId`, `productId`) from responses for downstream use.\n\n## Module Structure\n\n| Folder | Description |\n|--------|-------------|\n| 0. App Health | Health checks (root, db-health, Swagger) |\n| 1. Auth & Onboarding | Registration, email verification, login for all user types |\n| 2. KYC | HomeOwner & TradePerson KYC submissions (profile, phone, identity, address) |\n| 3. TradePerson Profile & Listing | Business profile setup and public search |\n| 4. Admin — Dashboard & KYC Moderation | KYC review/approve/reject, dashboard stats |\n| 5. Competency Assessment | Question bank import, competency test for tradespersons |\n| 6. Job Flow (Full Lifecycle) | Job request → quotation → revision → payment → completion → review |\n| 7. Messaging | Inbox, conversation, job-scoped messages |\n| 8. Notifications | Device token registration, notification list |\n| 9. Store — Admin Setup | Categories, products, approval workflow |\n| 10. Store — Public Browsing | Product catalog & categories (no auth) |\n| 11. Store — Cart & Checkout | Cart management, shipping addresses, checkout, payment |\n| 12. Store — Orders & Delivery | Order tracking, delivery, rental returns |\n| 13. Store — Admin Order Management | Order list, tracking updates, delivery confirmation |\n| 14. Wallet & Banks | Bank list, account resolution |\n\n## Response Format\n\nAll API responses follow:\n```json\n{\n  \"message\": \"Success\",\n  \"data\": { ... }\n}\n```\n\nPaginated responses nest inside `data`:\n```json\n{\n  \"data\": {\n    \"page\": 1,\n    \"size\": 20,\n    \"pageTotal\": 1,\n    \"hasNext\": false,\n    \"hasPrevious\": false,\n    \"data\": [ ... ]\n  }\n}\n```\n\n## Validation\n\nGlobal `ValidationPipe` enforces `whitelist: true` and `forbidNonWhitelisted: true` — unknown body fields return HTTP 400.\n\n## Auth Errors\n\n`AuthGuard` returns **403** (not 401) when the bearer token is missing or invalid.\n\n---\n*Generated for QA Engineering*\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. App Health",
+      "description": "Basic health check endpoints — no authentication required.",
+      "item": [
+        {
+          "name": "Root Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": ["{{baseUrl}}"],
+              "path": [""]
+            }
+          },
+          "description": "Returns a simple string indicating the server is running."
+        },
+        {
+          "name": "Database Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/db-health",
+              "host": ["{{baseUrl}}"],
+              "path": ["db-health"]
+            }
+          },
+          "description": "Returns MongoDB connection state: 0=disconnected, 1=connected, 2=connecting, 3=disconnecting."
+        },
+        {
+          "name": "Swagger UI",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/docs",
+              "host": ["{{baseUrl}}"],
+              "path": ["docs"]
+            }
+          },
+          "description": "Interactive Swagger/OpenAPI documentation UI."
+        },
+        {
+          "name": "OpenAPI JSON",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/docs-json",
+              "host": ["{{baseUrl}}"],
+              "path": ["docs-json"]
+            }
+          },
+          "description": "Raw OpenAPI specification in JSON format."
+        }
+      ]
+    },
+    {
+      "name": "1. Auth & Onboarding",
+      "description": "Registration, email OTP verification, login, password reset, and profile retrieval for HomeOwners, TradePersons, and Admins.\n\n**Run top-to-bottom within each subfolder** to capture tokens and IDs.",
+      "item": [
+        {
+          "name": "1.1 Home Owner Auth",
+          "item": [
+            {
+              "name": "Signup OTP",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifier\": \"homeowner@example.com\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/signup-otp",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "auth", "signup-otp"]
+                }
+              },
+              "description": "Request email OTP for registration. OTP is sent to the email."
+            },
+            {
+              "name": "Verify Email",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifier\": \"homeowner@example.com\",\n  \"otp\": \"123456\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/email/verify",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "auth", "email", "verify"]
+                }
+              },
+              "description": "Verify email with the OTP received. Replace `otp` with the actual OTP from email."
+            },
+            {
+              "name": "Complete Signup",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifier\": \"homeowner@example.com\",\n  \"password\": \"Password@123\",\n  \"userName\": \"JohnDoe\",\n  \"profileAvatar\": \"https://example.com/avatar.jpg\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/complete-profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "auth", "complete-profile"]
+                }
+              },
+              "description": "Complete registration with identifier, password, and optional profile fields."
+            },
+            {
+              "name": "Resend OTP",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifier\": \"homeowner@example.com\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/resend-otp",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "auth", "resend-otp"]
+                }
+              },
+              "description": "Re-send email verification OTP."
+            },
+            {
+              "name": "Forgot Password",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"homeowner@example.com\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/forgot-password",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "auth", "forgot-password"]
+                }
+              },
+              "description": "Request password reset token/OTP."
+            },
+            {
+              "name": "Reset Password",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"homeowner@example.com\",\n  \"newPassword\": \"NewPassword@123\",\n  \"otp\": \"123456\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/reset-password",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "auth", "reset-password"]
+                }
+              },
+              "description": "Reset password using the OTP sent to email."
+            },
+            {
+              "name": "Home Owner Login",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifier\": \"homeowner@example.com\",\n  \"password\": \"Password@123\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/login",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "auth", "login"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.accessToken) {",
+                      "    pm.collectionVariables.set('homeOwnerToken', jsonData.data.accessToken);",
+                      "}",
+                      "if (jsonData.data && jsonData.data._id) {",
+                      "    pm.collectionVariables.set('homeOwnerId', jsonData.data._id);",
+                      "}",
+                      "pm.test('Login succeeded', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "Login as HomeOwner. Captures `data.accessToken` → `{{homeOwnerToken}}` and `data._id` → `{{homeOwnerId}}`."
+            },
+            {
+              "name": "Get My Profile (HomeOwner)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "auth", "profile"]
+                }
+              },
+              "description": "Get authenticated HomeOwner's profile."
+            },
+            {
+              "name": "Firebase Auth Login",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"idToken\": \"<firebase-id-token>\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/auth/firebase",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "auth", "firebase"]
+                }
+              },
+              "description": "Authenticate via Firebase ID token (social login). Replace with actual Firebase token."
+            }
+          ]
+        },
+        {
+          "name": "1.2 Trade Person Auth",
+          "item": [
+            {
+              "name": "Signup OTP (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifier\": \"tradeperson@example.com\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tradeperson/auth/signup-otp",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "tradeperson", "auth", "signup-otp"]
+                }
+              },
+              "description": "Request email OTP for trade person signup."
+            },
+            {
+              "name": "Verify Email (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifier\": \"tradeperson@example.com\",\n  \"otp\": \"123456\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tradeperson/auth/email/verify",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "tradeperson", "auth", "email", "verify"]
+                }
+              },
+              "description": "Verify trade person email with OTP."
+            },
+            {
+              "name": "Complete Signup (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifier\": \"tradeperson@example.com\",\n  \"password\": \"Password@123\",\n  \"userName\": \"JanePlumber\",\n  \"profileAvatar\": \"https://example.com/plumber.jpg\",\n  \"mainTradeCategory\": \"Plumbing\",\n  \"location\": \"Lagos\",\n  \"locationAddress\": \"15 Awolowo Road, Ikoyi, Lagos\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tradeperson/auth/complete-profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "tradeperson", "auth", "complete-profile"]
+                }
+              },
+              "description": "Complete trade person registration with identifier, password, and optional profile details."
+            },
+            {
+              "name": "Resend OTP (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifier\": \"tradeperson@example.com\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tradeperson/auth/resend-otp",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "tradeperson", "auth", "resend-otp"]
+                }
+              },
+              "description": "Re-send email OTP for trade person."
+            },
+            {
+              "name": "Forgot Password (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"tradeperson@example.com\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tradeperson/auth/forgot-password",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "tradeperson", "auth", "forgot-password"]
+                }
+              },
+              "description": "Request password reset for trade person."
+            },
+            {
+              "name": "Reset Password (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"tradeperson@example.com\",\n  \"newPassword\": \"NewPassword@123\",\n  \"otp\": \"123456\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tradeperson/auth/reset-password",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "tradeperson", "auth", "reset-password"]
+                }
+              },
+              "description": "Reset trade person password with OTP."
+            },
+            {
+              "name": "Trade Person Login",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identifier\": \"tradeperson@example.com\",\n  \"password\": \"Password@123\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tradeperson/auth/login",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "tradeperson", "auth", "login"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.accessToken) {",
+                      "    pm.collectionVariables.set('tradePersonToken', jsonData.data.accessToken);",
+                      "}",
+                      "if (jsonData.data && jsonData.data._id) {",
+                      "    pm.collectionVariables.set('tradePersonId', jsonData.data._id);",
+                      "}",
+                      "pm.test('Login succeeded', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "Login as TradePerson. Captures `data.accessToken` → `{{tradePersonToken}}` and `data._id` → `{{tradePersonId}}`."
+            },
+            {
+              "name": "Get My Profile (TradePerson)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tradeperson/auth/profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "tradeperson", "auth", "profile"]
+                }
+              },
+              "description": "Get authenticated TradePerson's profile."
+            }
+          ]
+        },
+        {
+          "name": "1.3 Admin Auth",
+          "item": [
+            {
+              "name": "Admin Login",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"admin@tradeexpertgrid.com\",\n  \"password\": \"Password@123\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/auth/login",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "auth", "login"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.accessToken) {",
+                      "    pm.collectionVariables.set('adminToken', jsonData.data.accessToken);",
+                      "}",
+                      "if (jsonData.data && jsonData.data._id) {",
+                      "    pm.collectionVariables.set('adminId', jsonData.data._id);",
+                      "}",
+                      "pm.test('Admin login succeeded', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "Admin login. Captures `data.accessToken` → `{{adminToken}}` and `data._id` → `{{adminId}}`."
+            },
+            {
+              "name": "Admin Invite",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"inviterId\": \"{{adminId}}\",\n  \"email\": \"newadmin@tradeexpertgrid.com\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/auth/invite",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "auth", "invite"]
+                }
+              },
+              "description": "Invite a new admin by email. Current admin must be logged in."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. KYC",
+      "description": "Know Your Customer — profile, phone, identity, and address verification for both HomeOwners and TradePersons.\n\n**Prerequisite:** Run the corresponding Auth & Onboarding login first so tokens are available.\n\nTradePersons also submit Health & Safety compliance, Police Character Report, and Bank Details.",
+      "item": [
+        {
+          "name": "2.1 Home Owner KYC",
+          "item": [
+            {
+              "name": "Get KYC Status (HomeOwner)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/home-owner-kyc/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "home-owner-kyc", "status"]
+                }
+              },
+              "description": "Check which KYC steps the HomeOwner has completed."
+            },
+            {
+              "name": "Create KYC Profile (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\",\n  \"middleName\": \"James\",\n  \"phoneNumber\": \"+2348012345678\",\n  \"pin\": \"1234\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/home-owner-kyc/profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "home-owner-kyc", "profile"]
+                }
+              },
+              "description": "Submit HomeOwner's personal profile (first name, last name, phone, PIN)."
+            },
+            {
+              "name": "Request Phone OTP (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phoneNumber\": \"+2348012345678\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/home-owner-kyc/request-phone-otp",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "home-owner-kyc", "request-phone-otp"]
+                }
+              },
+              "description": "Request OTP for phone number verification."
+            },
+            {
+              "name": "Verify Phone (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phoneNumber\": \"+2348012345678\",\n  \"otp\": \"123456\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/home-owner-kyc/verify-phone",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "home-owner-kyc", "verify-phone"]
+                }
+              },
+              "description": "Verify phone number with OTP."
+            },
+            {
+              "name": "Complete Identity Verification (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identityType\": \"NIN\",\n  \"identityData\": {\n    \"nin\": \"12345678901\"\n  },\n  \"photoIdUrl\": \"https://example.com/nin-slip.jpg\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/home-owner-kyc/complete-identity-verification",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "home-owner-kyc", "complete-identity-verification"]
+                }
+              },
+              "description": "Submit identity verification document (e.g. NIN)."
+            },
+            {
+              "name": "Complete Address Verification (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"homeAddress\": \"12 Baker Street, Lagos\",\n  \"addressProofUrl\": \"https://example.com/utility-bill.jpg\",\n  \"location\": {\n    \"type\": \"Point\",\n    \"coordinates\": [3.3792, 6.5244]\n  }\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/home-owner-kyc/complete-address-verification",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "home-owner-kyc", "complete-address-verification"]
+                }
+              },
+              "description": "Submit address proof and GeoJSON location coordinates."
+            },
+            {
+              "name": "Get Full KYC Profile (HomeOwner)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/home-owner-kyc",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "home-owner-kyc"]
+                }
+              },
+              "description": "Retrieve the complete KYC profile for the authenticated HomeOwner."
+            }
+          ]
+        },
+        {
+          "name": "2.2 Trade Person KYC",
+          "item": [
+            {
+              "name": "Get KYC Status (TradePerson)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc/status",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc", "status"]
+                }
+              },
+              "description": "Check TradePerson's KYC completion status."
+            },
+            {
+              "name": "Create KYC Profile (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Smith\",\n  \"middleName\": \"Marie\",\n  \"phoneNumber\": \"+2348123456789\",\n  \"pin\": \"5678\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc/profile",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc", "profile"]
+                }
+              },
+              "description": "Submit TradePerson's personal profile."
+            },
+            {
+              "name": "Request Phone OTP (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phoneNumber\": \"+2348123456789\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc/request-phone-otp",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc", "request-phone-otp"]
+                }
+              },
+              "description": "Request OTP for phone verification."
+            },
+            {
+              "name": "Verify Phone (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phoneNumber\": \"+2348123456789\",\n  \"otp\": \"123456\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc/verify-phone",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc", "verify-phone"]
+                }
+              },
+              "description": "Verify phone number with OTP."
+            },
+            {
+              "name": "Complete Identity Verification (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"identityType\": \"NIN\",\n  \"identityData\": {\n    \"nin\": \"98765432101\"\n  },\n  \"photoIdUrl\": \"https://example.com/tp-nin.jpg\",\n  \"addressProofUrl\": \"https://example.com/tp-bill.jpg\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc/complete-identity-verification",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc", "complete-identity-verification"]
+                }
+              },
+              "description": "Submit identity verification with optional address proof."
+            },
+            {
+              "name": "Complete Address Verification (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"address\": \"15 Awolowo Road, Ikoyi, Lagos\",\n  \"addressProofUrl\": \"https://example.com/tp-address.jpg\",\n  \"location\": {\n    \"type\": \"Point\",\n    \"coordinates\": [3.4292, 6.4544]\n  }\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc/complete-address-verification",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc", "complete-address-verification"]
+                }
+              },
+              "description": "Submit address with GeoJSON location. The location coordinates affect job discovery radius (SERVICE_RADIUS_KM)."
+            },
+            {
+              "name": "Complete Health & Safety Compliance",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"certificateUrl\": \"https://example.com/safety-cert.pdf\",\n  \"expiryDate\": \"2027-12-31\",\n  \"issuedDate\": \"2026-01-01\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc/complete-health-safety-compliance",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc", "complete-health-safety-compliance"]
+                }
+              },
+              "description": "Submit health and safety compliance certificate."
+            },
+            {
+              "name": "Complete Police Character Report",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"certificateUrl\": \"https://example.com/police-report.pdf\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc/complete-police-character-report",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc", "complete-police-character-report"]
+                }
+              },
+              "description": "Submit police character report certificate."
+            },
+            {
+              "name": "Complete Bank Details",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"accountNumber\": \"0123456789\",\n  \"bankCode\": \"058\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc/complete-bank-details",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc", "complete-bank-details"]
+                }
+              },
+              "description": "Submit bank account details for payment disbursement."
+            },
+            {
+              "name": "Delete Bank Details",
+              "request": {
+                "method": "DELETE",
+                "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc/bank-details/0123456789/058",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc", "bank-details", "0123456789", "058"]
+                }
+              },
+              "description": "Remove saved bank details by account number and bank code."
+            },
+            {
+              "name": "Get Full KYC Profile (TradePerson)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/trade-person-kyc",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "trade-person-kyc"]
+                }
+              },
+              "description": "Retrieve the complete KYC profile for the authenticated TradePerson."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. TradePerson Profile & Listing",
+      "description": "TradePerson business profile management and public listing/search.\n\n**Prerequisite:** TradePerson must have completed KYC (at minimum profile + phone).",
+      "item": [
+        {
+          "name": "Create Business Profile",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"businessName\": \"Jane's Plumbing Services\",\n  \"serviceDescription\": \"Professional plumbing services for residential and commercial properties. Specializing in pipe repairs, installations, and maintenance.\",\n  \"yearsOfExperience\": 5,\n  \"profileAvatar\": \"https://example.com/jane-plumber.jpg\",\n  \"skills\": [\"Pipe Repair\", \"Fixture Installation\", \"Drain Cleaning\"],\n  \"schedule\": [\n    {\n      \"day\": \"Monday\",\n      \"slots\": [\n        { \"start\": \"08:00\", \"end\": \"17:00\" }\n      ]\n    },\n    {\n      \"day\": \"Tuesday\",\n      \"slots\": [\n        { \"start\": \"08:00\", \"end\": \"17:00\" }\n      ]\n    }\n  ],\n  \"portfolio\": [\n    {\n      \"title\": \"Kitchen Pipe Replacement\",\n      \"description\": \"Replaced old galvanized pipes with PVC\",\n      \"imageUrl\": \"https://example.com/portfolio1.jpg\"\n    }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/trade-person/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "trade-person", "profile"]
+            }
+          },
+          "description": "Create or submit TradePerson's business profile for admin review."
+        },
+        {
+          "name": "Get My Business Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/trade-person/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "trade-person", "profile"]
+            }
+          },
+          "description": "Get authenticated TradePerson's own business profile."
+        },
+        {
+          "name": "List Public TradePersons",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/trade-persons?page=1&pageSize=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "trade-persons"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "pageSize", "value": "20" }
+              ]
+            }
+          },
+          "description": "Public listing/search for trade persons. No auth required."
+        },
+        {
+          "name": "Get My Contracts (TradePerson)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/tradeperson/contracts?status=ACTIVE",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "tradeperson", "contracts"],
+              "query": [
+                { "key": "status", "value": "ACTIVE" }
+              ]
+            }
+          },
+          "description": "View all contracts for the trade person. Optional `status` filter: PENDING, ACTIVE, COMPLETED."
+        }
+      ]
+    },
+    {
+      "name": "4. Admin — Dashboard & KYC Moderation",
+      "description": "Admin dashboard overview and KYC moderation (approve/reject) for both HomeOwners and TradePersons.\n\n**Prerequisite:** Admin must be logged in (`{{adminToken}}`).",
+      "item": [
+        {
+          "name": "Dashboard Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/dashboard/overview",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "dashboard", "overview"]
+            }
+          },
+          "description": "Dashboard summary stats (counts, activity, etc.)."
+        },
+        {
+          "name": "KYC Submissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/dashboard/kyc-submissions?page=1&size=20&userType=ALL&status=PENDING",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "dashboard", "kyc-submissions"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "size", "value": "20" },
+                { "key": "userType", "value": "ALL" },
+                { "key": "status", "value": "PENDING" }
+              ]
+            }
+          },
+          "description": "List KYC submissions. `userType`: ALL, HOME_OWNER, TRADES_PERSON. `status`: PENDING, REJECTED, UNAPPROVED."
+        },
+        {
+          "name": "Verified Users",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/dashboard/verified-users?page=1&size=20&userType=ALL",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "dashboard", "verified-users"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "size", "value": "20" },
+                { "key": "userType", "value": "ALL" }
+              ]
+            }
+          },
+          "description": "List verified users. Optional `userType` filter."
+        },
+        {
+          "name": "Approve TradePerson KYC",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/kyc/trade-person/{{tradePersonId}}/approve",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "kyc", "trade-person", "{{tradePersonId}}", "approve"]
+            }
+          },
+          "description": "Approve a TradePerson's KYC submission."
+        },
+        {
+          "name": "Reject TradePerson KYC",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Incomplete documentation. Please re-submit with valid identification.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/kyc/trade-person/{{tradePersonId}}/reject",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "kyc", "trade-person", "{{tradePersonId}}", "reject"]
+            }
+          },
+          "description": "Reject a TradePerson's KYC with a reason."
+        },
+        {
+          "name": "Approve HomeOwner KYC",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/kyc/home-owner/{{homeOwnerId}}/approve",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "kyc", "home-owner", "{{homeOwnerId}}", "approve"]
+            }
+          },
+          "description": "Approve a HomeOwner's KYC submission."
+        },
+        {
+          "name": "Reject HomeOwner KYC",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Address proof is unclear. Please upload a clearer document.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/kyc/home-owner/{{homeOwnerId}}/reject",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "kyc", "home-owner", "{{homeOwnerId}}", "reject"]
+            }
+          },
+          "description": "Reject a HomeOwner's KYC with a reason."
+        }
+      ]
+    },
+    {
+      "name": "5. Competency Assessment",
+      "description": "Question bank management and trade person competency tests.",
+      "item": [
+        {
+          "name": "Import Questions (CSV)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "multipart/form-data" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "questions-file",
+                  "type": "file",
+                  "src": "",
+                  "description": "CSV file containing questions to import."
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/question-bank/import",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "question-bank", "import"]
+            }
+          },
+          "description": "Upload a CSV file to bulk-import questions into the question bank."
+        },
+        {
+          "name": "List Question Bank",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/question-bank/list?page=1&limit=20&jobType=Plumbing",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "question-bank", "list"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "jobType", "value": "Plumbing" }
+              ]
+            }
+          },
+          "description": "List questions in the bank, optionally filtered by job type."
+        },
+        {
+          "name": "Get Test Questions (TradePerson)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/competency-test/questions?jobTypes=Plumbing",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "competency-test", "questions"],
+              "query": [
+                { "key": "jobTypes", "value": "Plumbing" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.data && jsonData.data.length > 0) {",
+                  "    pm.collectionVariables.set('questionId', jsonData.data[0]._id);",
+                  "}",
+                  "pm.test('Got test questions', function () { pm.expect(pm.response.code).to.equal(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "description": "Fetch competency test questions for the trade person. `jobTypes` is a comma-separated list."
+        },
+        {
+          "name": "Submit Test Answers",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"questionId\": \"{{questionId}}\",\n    \"chosenOption\": \"A\"\n  }\n]",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/competency-test/submit",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "competency-test", "submit"]
+            }
+          },
+          "description": "Submit answers to the competency assessment. Request body is an array of `{ questionId, chosenOption }`."
+        }
+      ]
+    },
+    {
+      "name": "6. Job Flow (Full Lifecycle)",
+      "description": "Complete job lifecycle: job types → job request → quotations → revisions → admin review → payment → completion → review.\n\n**Actors Involved:**\n- HomeOwner: creates job, views/accepts/rejects quotations, pays, verifies completion, reviews\n- TradePerson: submits/reviews/revises quotations, requests completion\n- Admin: reviews/approves/rejects quotations, releases payments\n\n**Prerequisite:** All three actors must be logged in (homeOwnerToken, tradePersonToken, adminToken).",
+      "item": [
+        {
+          "name": "6.1 Job Initiation",
+          "item": [
+            {
+              "name": "List Job Types",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/job-types?page=1&pageSize=50",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "job-types"],
+                  "query": [
+                    { "key": "page", "value": "1" },
+                    { "key": "pageSize", "value": "50" }
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.items && jsonData.data.items.length > 0) {",
+                      "    pm.collectionVariables.set('jobTypeId', jsonData.data.items[0]._id);",
+                      "}",
+                      "pm.test('Got job types', function () { pm.expect(pm.response.code).to.equal(200); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "Fetch available job categories/types. Captures first result's `_id` → `{{jobTypeId}}`."
+            },
+            {
+              "name": "Create Job Request",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"title\": \"Fix leaking kitchen sink\",\n  \"description\": \"The kitchen sink is leaking from the pipe under the basin. Need a plumber urgently.\",\n  \"budget\": 500000,\n  \"currency\": \"NGN\",\n  \"preferredDate\": \"2026-11-15\",\n  \"preferredTime\": \"14:00\",\n  \"homeAddress\": \"12 Baker Street, Lagos\",\n  \"locationCoordinates\": {\n    \"type\": \"Point\",\n    \"coordinates\": [3.3792, 6.5244]\n  },\n  \"photos\": [\"https://example.com/leak.jpg\"],\n  \"jobTypeId\": \"{{jobTypeId}}\",\n  \"visibility\": \"PUBLIC\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data._id) {",
+                      "    pm.collectionVariables.set('jobRequestId', jsonData.data._id);",
+                      "}",
+                      "pm.test('Job request created', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "HomeOwner creates a new job request. Requires KYC to be complete. Captures `data._id` → `{{jobRequestId}}`."
+            },
+            {
+              "name": "List My Job Requests (HomeOwner)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs?page=1&pageSize=10",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs"],
+                  "query": [
+                    { "key": "page", "value": "1" },
+                    { "key": "pageSize", "value": "10" }
+                  ]
+                }
+              },
+              "description": "HomeOwner lists their job requests (authenticated)."
+            },
+            {
+              "name": "List All Jobs (Admin)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/admin?page=1&pageSize=10",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "admin"],
+                  "query": [
+                    { "key": "page", "value": "1" },
+                    { "key": "pageSize", "value": "10" }
+                  ]
+                }
+              },
+              "description": "Admin views all job requests across the platform."
+            }
+          ]
+        },
+        {
+          "name": "6.2 Quotation Submission & Revision",
+          "item": [
+            {
+              "name": "Submit Quotation (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"materials\": [\n    {\n      \"description\": \"PVC pipes (1 inch)\",\n      \"materialCode\": \"PVC-001\",\n      \"quantity\": 5,\n      \"unitPrice\": 50000,\n      \"vat\": 750\n    }\n  ],\n  \"tools\": [\n    {\n      \"description\": \"Pipe wrench\",\n      \"materialCode\": \"WR-001\",\n      \"quantity\": 1,\n      \"unitPrice\": 0,\n      \"vat\": 0\n    }\n  ],\n  \"workmanships\": [\n    {\n      \"description\": \"Labour for fixing leak and pipe replacement\",\n      \"price\": 300000\n    }\n  ]\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotation",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotation"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data._id) {",
+                      "    pm.collectionVariables.set('quotationId', jsonData.data._id);",
+                      "}",
+                      "pm.test('Quotation submitted', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "TradePerson submits a quotation for the job. Captures `data._id` → `{{quotationId}}`."
+            },
+            {
+              "name": "Get My Quotation (TradePerson)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotation",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotation"]
+                }
+              },
+              "description": "TradePerson retrieves their own quotation for a job."
+            },
+            {
+              "name": "Update Quotation (TradePerson)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"materials\": [\n    {\n      \"description\": \"PVC pipes (1 inch) - updated\",\n      \"materialCode\": \"PVC-001\",\n      \"quantity\": 4,\n      \"unitPrice\": 45000,\n      \"vat\": 700\n    }\n  ],\n  \"tools\": [],\n  \"workmanships\": [\n    {\n      \"description\": \"Labour for fixing leak\",\n      \"price\": 280000\n    }\n  ]\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotation",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotation"]
+                }
+              },
+              "description": "TradePerson updates an existing quotation (before admin review)."
+            },
+            {
+              "name": "Delete Quotation (TradePerson)",
+              "request": {
+                "method": "DELETE",
+                "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotation",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotation"]
+                }
+              },
+              "description": "TradePerson deletes their quotation from a job."
+            }
+          ]
+        },
+        {
+          "name": "6.3 Admin Quotation Review & Approval",
+          "item": [
+            {
+              "name": "Admin: List Quotations for Job",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/quotations/{{jobRequestId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "quotations", "{{jobRequestId}}"]
+                }
+              },
+              "description": "Admin views all quotations submitted for a specific job."
+            },
+            {
+              "name": "Admin: Move to Review",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/quotations/{{quotationId}}/review",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "quotations", "{{quotationId}}", "review"]
+                }
+              },
+              "description": "Admin moves a quotation into the review state for approval/rejection decision."
+            },
+            {
+              "name": "Admin: Approve Quotation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ADMIN_APPROVED\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/quotations/{{quotationId}}/review-decision",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "quotations", "{{quotationId}}", "review-decision"]
+                }
+              },
+              "description": "Admin approves the quotation, making it visible to the HomeOwner."
+            },
+            {
+              "name": "Admin: Reject Quotation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ADMIN_REJECTED\",\n  \"reason\": \"Pricing above market rate, please review and resubmit\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/quotations/{{quotationId}}/review-decision",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "quotations", "{{quotationId}}", "review-decision"]
+                }
+              },
+              "description": "Admin rejects the quotation with a reason for revision."
+            },
+            {
+              "name": "Admin: View Quotation Events",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/quotations/{{quotationId}}/events",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "quotations", "{{quotationId}}", "events"]
+                }
+              },
+              "description": "View the event/audit trail for a quotation."
+            },
+            {
+              "name": "Admin: View Quotation Revisions",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/quotations/{{quotationId}}/revisions",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "quotations", "{{quotationId}}", "revisions"]
+                }
+              },
+              "description": "View all revisions of a quotation."
+            }
+          ]
+        },
+        {
+          "name": "6.4 HomeOwner Quotation Actions & Revision Flow",
+          "item": [
+            {
+              "name": "List Quotations (HomeOwner)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotations",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotations"]
+                }
+              },
+              "description": "HomeOwner lists admin-approved quotations for their job."
+            },
+            {
+              "name": "Reject Quotation (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Price is too high, please revise\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotations/{{quotationId}}/reject",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotations", "{{quotationId}}", "reject"]
+                }
+              },
+              "description": "HomeOwner rejects a quotation. TradePerson can then revise it."
+            },
+            {
+              "name": "TradePerson: Revise After HomeOwner Rejection",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"materials\": [\n    {\n      \"description\": \"PVC pipes (revised)\",\n      \"materialCode\": \"PVC-001\",\n      \"quantity\": 3,\n      \"unitPrice\": 40000,\n      \"vat\": 600\n    }\n  ],\n  \"tools\": [],\n  \"workmanships\": [\n    {\n      \"description\": \"Labour for fixing leak\",\n      \"price\": 220000\n    }\n  ],\n  \"changeReason\": \"Reduced price after homeowner feedback\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotation/{{quotationId}}/revise",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotation", "{{quotationId}}", "revise"]
+                }
+              },
+              "description": "TradePerson revises the quotation after HomeOwner rejection. A `changeReason` is required."
+            },
+            {
+              "name": "TradePerson: List Revisions",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotation/{{quotationId}}/revisions",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotation", "{{quotationId}}", "revisions"]
+                }
+              },
+              "description": "TradePerson views all revisions made to their quotation."
+            },
+            {
+              "name": "Accept Quotation (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"notes\": \"Accepted for immediate work\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotations/{{quotationId}}/accept",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotations", "{{quotationId}}", "accept"]
+                }
+              },
+              "description": "HomeOwner accepts a quotation. This initiates the contract."
+            },
+            {
+              "name": "View Accepted Quotation (HomeOwner)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/accepted-quotation",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "accepted-quotation"]
+                }
+              },
+              "description": "HomeOwner views the currently accepted quotation details."
+            }
+          ]
+        },
+        {
+          "name": "6.5 Payment",
+          "item": [
+            {
+              "name": "Pay Upfront (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotations/{{quotationId}}/pay",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotations", "{{quotationId}}", "pay"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.reference) {",
+                      "    pm.collectionVariables.set('jobPaymentReference', jsonData.data.reference);",
+                      "}",
+                      "pm.test('Payment initiated', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "HomeOwner initiates Paystack payment for the accepted quotation. Captures `data.reference` → `{{jobPaymentReference}}`."
+            },
+            {
+              "name": "Paystack Callback (Job Payment)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/payments/paystack/callback?reference={{jobPaymentReference}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "payments", "paystack", "callback"],
+                  "query": [{ "key": "reference", "value": "{{jobPaymentReference}}" }]
+                }
+              },
+              "description": "Paystack payment callback to verify and complete the job payment."
+            },
+            {
+              "name": "Paystack Webhook (Job Payment)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event\": \"charge.success\",\n  \"data\": {\n    \"reference\": \"{{jobPaymentReference}}\",\n    \"status\": \"success\"\n  }\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/payments/paystack/webhook",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "payments", "paystack", "webhook"]
+                }
+              },
+              "description": "Simulated Paystack webhook for testing payment confirmation."
+            }
+          ]
+        },
+        {
+          "name": "6.6 Job Completion & Review",
+          "item": [
+            {
+              "name": "Request Completion (TradePerson)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/quotation/request-completion",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "quotation", "request-completion"]
+                }
+              },
+              "description": "TradePerson requests that the job be marked as complete (work done)."
+            },
+            {
+              "name": "Get Verification Code (HomeOwner)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/verification-code",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "verification-code"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.code) {",
+                      "    pm.collectionVariables.set('verificationCode', jsonData.data.code);",
+                      "}",
+                      "pm.test('Got verification code', function () { pm.expect(pm.response.code).to.equal(200); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "HomeOwner retrieves a verification code to share with the TradePerson. Captures → `{{verificationCode}}`."
+            },
+            {
+              "name": "Verify Completion Code (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"code\": \"{{verificationCode}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/verify-code",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "verify-code"]
+                }
+              },
+              "description": "HomeOwner verifies the completion code (4 characters) provided by the TradePerson."
+            },
+            {
+              "name": "Complete Job (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/complete",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "complete"]
+                }
+              },
+              "description": "HomeOwner marks the job as complete after code verification."
+            },
+            {
+              "name": "Admin: QA Approval",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/quotations/jobs/{{jobRequestId}}/approve-qa",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "quotations", "jobs", "{{jobRequestId}}", "approve-qa"]
+                }
+              },
+              "description": "Admin gives QA approval for the completed job."
+            },
+            {
+              "name": "Admin: Release Initial Payment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"releaseType\": \"INITIAL\",\n  \"reason\": \"Work started milestone\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/quotations/{{quotationId}}/release-payment",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "quotations", "{{quotationId}}", "release-payment"]
+                }
+              },
+              "description": "Admin releases the initial payment (escrow) to the TradePerson after work has started."
+            },
+            {
+              "name": "Admin: Release Balance Payment",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"releaseType\": \"BALANCE\",\n  \"reason\": \"Job completed and verified\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/quotations/{{quotationId}}/release-payment",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "quotations", "{{quotationId}}", "release-payment"]
+                }
+              },
+              "description": "Admin releases the balance payment to the TradePerson after job completion and verification."
+            },
+            {
+              "name": "Review Trade Person (HomeOwner)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Great work! Fixed the leak quickly and professionally.\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/review",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "jobs", "{{jobRequestId}}", "review"]
+                }
+              },
+              "description": "HomeOwner submits a rating (1-5) and optional comment for the TradePerson."
+            },
+            {
+              "name": "Public: List Reviews for TradePerson",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tradeperson/{{tradePersonId}}/reviews",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "tradeperson", "{{tradePersonId}}", "reviews"]
+                }
+              },
+              "description": "Public endpoint to view all reviews for a specific TradePerson."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Messaging",
+      "description": "In-app messaging between HomeOwners and TradePersons, including job-scoped conversations.",
+      "item": [
+        {
+          "name": "Send Direct Message",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientId\": \"{{tradePersonId}}\",\n  \"recipientType\": \"TRADESPERSON\",\n  \"content\": \"Hi, I'd like to discuss the plumbing job. Are you available this week?\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/messages",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "messages"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.data && jsonData.data._id) {",
+                  "    pm.collectionVariables.set('messageId', jsonData.data._id);",
+                  "}",
+                  "pm.test('Message sent', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "description": "Send a direct message to another user (HomeOwner or TradePerson). Captures `data._id` → `{{messageId}}`."
+        },
+        {
+          "name": "Send Job-Scoped Message",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{tradePersonToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientId\": \"{{homeOwnerId}}\",\n  \"recipientType\": \"HOME_OWNER\",\n  \"content\": \"I have reviewed the job photos and can start work on the 15th.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/messages",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "jobs", "{{jobRequestId}}", "messages"]
+            }
+          },
+          "description": "Send a message scoped to a specific job request."
+        },
+        {
+          "name": "Get Job Messages",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/jobs/{{jobRequestId}}/messages",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "jobs", "{{jobRequestId}}", "messages"]
+            }
+          },
+          "description": "View all messages for a specific job request."
+        },
+        {
+          "name": "Get Inbox",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/messages/inbox?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "messages", "inbox"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            }
+          },
+          "description": "Get inbox messages (list of conversations)."
+        },
+        {
+          "name": "Get Conversation",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/messages/conversation/{{tradePersonId}}?page=1&limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "messages", "conversation", "{{tradePersonId}}"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "50" }
+              ]
+            }
+          },
+          "description": "Get conversation history with another user (by their user ID)."
+        },
+        {
+          "name": "Mark Message as Read",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isRead\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/messages/{{messageId}}/read",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "messages", "{{messageId}}", "read"]
+            }
+          },
+          "description": "Mark a specific message as read."
+        }
+      ]
+    },
+    {
+      "name": "8. Notifications",
+      "description": "Device token registration and notification management.",
+      "item": [
+        {
+          "name": "Register Device Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"firebase-device-token-here\",\n  \"platform\": \"ios\",\n  \"provider\": \"firebase\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/notifications/device-token",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "notifications", "device-token"]
+            }
+          },
+          "description": "Register a push notification device token for the authenticated user."
+        },
+        {
+          "name": "List Notifications",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notifications?page=1&limit=20&unreadOnly=true",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "notifications"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "unreadOnly", "value": "true" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.data && jsonData.data.length > 0) {",
+                  "    pm.collectionVariables.set('notificationId', jsonData.data[0]._id);",
+                  "}",
+                  "pm.test('Got notifications', function () { pm.expect(pm.response.code).to.equal(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "description": "List notifications for the authenticated user. Captures first notification's `_id` → `{{notificationId}}`."
+        },
+        {
+          "name": "Mark Notification as Read",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notifications/{{notificationId}}/read",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "notifications", "{{notificationId}}", "read"]
+            }
+          },
+          "description": "Mark a single notification as read."
+        },
+        {
+          "name": "Mark All Notifications as Read",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/notifications/read-all",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "notifications", "read-all"]
+            }
+          },
+          "description": "Mark all notifications for the authenticated user as read."
+        }
+      ]
+    },
+    {
+      "name": "9. Store — Admin Setup",
+      "description": "Admin catalog management: categories, products (purchase & rental), and product approval workflow.\n\n**Prerequisite:** Admin must be logged in (`{{adminToken}}`). This folder uses `PermissionGuard` requiring specific permissions.",
+      "item": [
+        {
+          "name": "9.1 Categories",
+          "item": [
+            {
+              "name": "Create Category",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Power Tools\",\n  \"slug\": \"power-tools\",\n  \"description\": \"Electric and battery-powered tools for construction and DIY\",\n  \"image\": \"https://example.com/power-tools.jpg\",\n  \"isActive\": true\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/categories",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "categories"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data._id) {",
+                      "    pm.collectionVariables.set('categoryId', jsonData.data._id);",
+                      "}",
+                      "pm.test('Category created', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "Create a product category. Captures `data._id` → `{{categoryId}}`."
+            },
+            {
+              "name": "List Categories (Admin)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/categories",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "categories"]
+                }
+              },
+              "description": "List all categories (admin view)."
+            },
+            {
+              "name": "Update Category",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Power Tools (Updated)\",\n  \"description\": \"Updated description for power tools category\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/categories/{{categoryId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "categories", "{{categoryId}}"]
+                }
+              },
+              "description": "Update a product category."
+            },
+            {
+              "name": "Delete Category",
+              "request": {
+                "method": "DELETE",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/categories/{{categoryId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "categories", "{{categoryId}}"]
+                }
+              },
+              "description": "Delete a product category."
+            }
+          ]
+        },
+        {
+          "name": "9.2 Products — Create & List",
+          "item": [
+            {
+              "name": "Create Purchase Product",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Bosch Cordless Drill 18V\",\n  \"description\": \"Professional 18V cordless drill with 2 batteries and charger\",\n  \"sku\": \"BOS-DRILL-001\",\n  \"category\": \"{{categoryId}}\",\n  \"images\": [\"https://example.com/drill.jpg\"],\n  \"type\": \"PURCHASE\",\n  \"prices\": [\n    {\n      \"currencyCode\": \"NGN\",\n      \"amount\": 500000\n    }\n  ],\n  \"stockQuantity\": 20\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/products",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "products"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data._id) {",
+                      "    pm.collectionVariables.set('purchaseProductId', jsonData.data._id);",
+                      "}",
+                      "pm.test('Purchase product created', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "Create a purchase-type product (customer buys outright). Captures `data._id` → `{{purchaseProductId}}`."
+            },
+            {
+              "name": "Create Rental Product",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Heavy Duty Concrete Mixer\",\n  \"description\": \"Electric concrete mixer for construction sites, 500L capacity\",\n  \"sku\": \"CON-MIXER-001\",\n  \"category\": \"{{categoryId}}\",\n  \"images\": [\"https://example.com/mixer.jpg\"],\n  \"type\": \"RENTAL\",\n  \"stockQuantity\": 5,\n  \"rentalConfig\": {\n    \"granularity\": \"DAILY\",\n    \"pricePerUnit\": [\n      {\n        \"currencyCode\": \"NGN\",\n        \"amount\": 500000\n      }\n    ],\n    \"minimumDuration\": 2,\n    \"quantity\": 5\n  }\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/products",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "products"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data._id) {",
+                      "    pm.collectionVariables.set('rentalProductId', jsonData.data._id);",
+                      "}",
+                      "pm.test('Rental product created', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "Create a rental-type product with daily pricing and minimum duration. Captures `data._id` → `{{rentalProductId}}`."
+            },
+            {
+              "name": "List Products (Admin)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/products?page=1&size=20",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "products"],
+                  "query": [
+                    { "key": "page", "value": "1" },
+                    { "key": "size", "value": "20" }
+                  ]
+                }
+              },
+              "description": "List all products (admin view, includes draft/unpublished)."
+            },
+            {
+              "name": "Get Product Detail (Admin)",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/products/{{purchaseProductId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "products", "{{purchaseProductId}}"]
+                }
+              },
+              "description": "Get detailed product info (admin view)."
+            },
+            {
+              "name": "Update Product",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Bosch Cordless Drill 18V (Updated)\",\n  \"stockQuantity\": 15\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/products/{{purchaseProductId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "products", "{{purchaseProductId}}"]
+                }
+              },
+              "description": "Update product details (name, description, prices, stock, etc.)."
+            }
+          ]
+        },
+        {
+          "name": "9.3 Product Approval Workflow",
+          "item": [
+            {
+              "name": "Submit Product for Approval",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/products/{{purchaseProductId}}/submit-approval",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "products", "{{purchaseProductId}}", "submit-approval"]
+                }
+              },
+              "description": "Submit a product for admin approval (moves from DRAFT to PENDING_APPROVAL)."
+            },
+            {
+              "name": "Approve Product",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/products/{{purchaseProductId}}/approve",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "products", "{{purchaseProductId}}", "approve"]
+                }
+              },
+              "description": "Approve a product for public listing."
+            },
+            {
+              "name": "Reject Product",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"REJECTED\",\n  \"rejectionReason\": \"Product images do not meet quality standards\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/admin/store/products/{{purchaseProductId}}/reject",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "admin", "store", "products", "{{purchaseProductId}}", "reject"]
+                }
+              },
+              "description": "Reject a product during the approval process."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Store — Public Browsing",
+      "description": "Public (no auth) endpoints for browsing the store catalog — categories and products.",
+      "item": [
+        {
+          "name": "Public: List Categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/store/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "store", "categories"]
+            }
+          },
+          "description": "List all active product categories (public)."
+        },
+        {
+          "name": "Public: List Products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/store/products?type=PURCHASE&page=1&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "store", "products"],
+              "query": [
+                { "key": "type", "value": "PURCHASE" },
+                { "key": "page", "value": "1" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          },
+          "description": "List approved products publicly. Filter by `type` (PURCHASE / RENTAL) and paginate."
+        },
+        {
+          "name": "Public: Get Product Detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/store/products/{{purchaseProductId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "store", "products", "{{purchaseProductId}}"]
+            }
+          },
+          "description": "Get public product details. Price uses `@CurrentCurrency()` — falls back to USD if no currency context."
+        }
+      ]
+    },
+    {
+      "name": "11. Store — Cart & Checkout",
+      "description": "Customer cart management, shipping addresses, and checkout with Paystack payment.\n\n**Prerequisite:** Customer must be logged in (`{{homeOwnerToken}}`).",
+      "item": [
+        {
+          "name": "11.1 Shipping Addresses",
+          "item": [
+            {
+              "name": "Create Shipping Address",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"label\": \"Home\",\n  \"recipientName\": \"John Doe\",\n  \"phoneNumber\": \"+2348012345678\",\n  \"addressLine1\": \"123 Main Street\",\n  \"addressLine2\": \"Apt 4B\",\n  \"city\": \"Ikeja\",\n  \"state\": \"Lagos\",\n  \"country\": \"Nigeria\",\n  \"postalCode\": \"100001\",\n  \"isDefault\": true\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/shipping-addresses",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "shipping-addresses"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data._id) {",
+                      "    pm.collectionVariables.set('shippingAddressId', jsonData.data._id);",
+                      "}",
+                      "pm.test('Shipping address created', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "Create a shipping address for the customer. Captures `data._id` → `{{shippingAddressId}}`."
+            },
+            {
+              "name": "List Shipping Addresses",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/shipping-addresses",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "shipping-addresses"]
+                }
+              },
+              "description": "List all shipping addresses for the authenticated customer."
+            },
+            {
+              "name": "Get Default Shipping Address",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/shipping-addresses/default",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "shipping-addresses", "default"]
+                }
+              },
+              "description": "Get the default shipping address for the customer."
+            },
+            {
+              "name": "Update Shipping Address",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"recipientName\": \"John Doe Updated\",\n  \"phoneNumber\": \"+2348098765432\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/shipping-addresses/{{shippingAddressId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "shipping-addresses", "{{shippingAddressId}}"]
+                }
+              },
+              "description": "Update a shipping address."
+            },
+            {
+              "name": "Set Address as Default",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/shipping-addresses/{{shippingAddressId}}/default",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "shipping-addresses", "{{shippingAddressId}}", "default"]
+                }
+              },
+              "description": "Set a specific shipping address as the default."
+            },
+            {
+              "name": "Delete Shipping Address",
+              "request": {
+                "method": "DELETE",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/shipping-addresses/{{shippingAddressId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "shipping-addresses", "{{shippingAddressId}}"]
+                }
+              },
+              "description": "Delete a shipping address."
+            }
+          ]
+        },
+        {
+          "name": "11.2 Cart Management",
+          "item": [
+            {
+              "name": "Add Purchase Item to Cart",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": \"{{purchaseProductId}}\",\n  \"type\": \"PURCHASE\",\n  \"quantity\": 2\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/cart/items",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "cart", "items"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data && jsonData.data.items && jsonData.data.items.length > 0) {",
+                      "    pm.collectionVariables.set('cartItemId', jsonData.data.items[0]._id);",
+                      "}",
+                      "pm.test('Item added to cart', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "Add a purchase product to the cart. Captures first item's `_id` → `{{cartItemId}}`."
+            },
+            {
+              "name": "Add Rental Item to Cart",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"productId\": \"{{rentalProductId}}\",\n  \"type\": \"RENTAL\",\n  \"quantity\": 1,\n  \"rentalStart\": \"2026-11-01T10:00:00Z\",\n  \"rentalEnd\": \"2026-11-03T10:00:00Z\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/cart/items",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "cart", "items"]
+                }
+              },
+              "description": "Add a rental product to the cart with start and end dates."
+            },
+            {
+              "name": "Get Cart",
+              "request": {
+                "method": "GET",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/cart",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "cart"]
+                }
+              },
+              "description": "Get the current customer's cart with all items."
+            },
+            {
+              "name": "Update Cart Item",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"quantity\": 3\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/cart/items/{{cartItemId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "cart", "items", "{{cartItemId}}"]
+                }
+              },
+              "description": "Update the quantity or rental dates of a cart item."
+            },
+            {
+              "name": "Remove Cart Item",
+              "request": {
+                "method": "DELETE",
+                "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/cart/items/{{cartItemId}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "cart", "items", "{{cartItemId}}"]
+                }
+              },
+              "description": "Remove an item from the cart."
+            }
+          ]
+        },
+        {
+          "name": "11.3 Checkout & Payment",
+          "item": [
+            {
+              "name": "Get Delivery Fee",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/checkout/delivery-fee",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "checkout", "delivery-fee"]
+                }
+              },
+              "description": "Get delivery fee estimate (public)."
+            },
+            {
+              "name": "Checkout",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"shippingAddressId\": \"{{shippingAddressId}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/checkout",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "checkout"]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "exec": [
+                      "var jsonData = pm.response.json();",
+                      "if (jsonData.data) {",
+                      "    pm.collectionVariables.set('storeOrderId', jsonData.data.orderId);",
+                      "    pm.collectionVariables.set('storeOrderNumber', jsonData.data.orderNumber);",
+                      "    pm.collectionVariables.set('storePaymentReference', jsonData.data.reference);",
+                      "}",
+                      "pm.test('Checkout completed', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });"
+                    ],
+                    "type": "text/javascript"
+                  }
+                }
+              ],
+              "description": "Complete checkout with selected shipping address. Captures `orderId`, `orderNumber`, and `reference` → `{{storePaymentReference}}`."
+            },
+            {
+              "name": "Paystack Callback (Store Payment)",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/payments/paystack/callback?reference={{storePaymentReference}}",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "payments", "paystack", "callback"],
+                  "query": [{ "key": "reference", "value": "{{storePaymentReference}}" }]
+                }
+              },
+              "description": "Paystack payment callback for store order payment."
+            },
+            {
+              "name": "Paystack Webhook (Store Payment)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event\": \"charge.success\",\n  \"data\": {\n    \"reference\": \"{{storePaymentReference}}\",\n    \"status\": \"success\"\n  }\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "url": {
+                  "raw": "{{baseUrl}}/v1/store/payments/paystack/webhook",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["v1", "store", "payments", "paystack", "webhook"]
+                }
+              },
+              "description": "Simulated Paystack webhook for testing store payment confirmation."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12. Store — Orders & Delivery",
+      "description": "Customer order tracking, rental management, and delivery workflows.\n\n**Prerequisite:** Customer must be logged in and have completed a checkout.",
+      "item": [
+        {
+          "name": "List My Orders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/store/orders?status=&page=1&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "store", "orders"],
+              "query": [
+                { "key": "status", "value": "" },
+                { "key": "page", "value": "1" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          },
+          "description": "List the customer's orders. Optional `status` filter."
+        },
+        {
+          "name": "Get Order Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/store/orders/{{storeOrderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "store", "orders", "{{storeOrderId}}"]
+            }
+          },
+          "description": "Get detailed information about a specific order."
+        },
+        {
+          "name": "Get Order Rentals",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/store/orders/{{storeOrderId}}/rentals",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "store", "orders", "{{storeOrderId}}", "rentals"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.data && jsonData.data.length > 0) {",
+                  "    pm.collectionVariables.set('rentalReservationId', jsonData.data[0]._id);",
+                  "}",
+                  "pm.test('Got rentals', function () { pm.expect(pm.response.code).to.equal(200); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "description": "Get rental details for an order. Captures first rental's `_id` → `{{rentalReservationId}}`."
+        },
+        {
+          "name": "Request Rental Return",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{homeOwnerToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/store/orders/{{storeOrderId}}/rentals/{{rentalReservationId}}/return",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "store", "orders", "{{storeOrderId}}", "rentals", "{{rentalReservationId}}", "return"]
+            }
+          },
+          "description": "Customer initiates a return for a rental item."
+        }
+      ]
+    },
+    {
+      "name": "13. Store — Admin Order Management",
+      "description": "Admin order management: view all orders, add tracking updates, mark delivered, confirm rental returns.\n\n**Prerequisite:** Admin must be logged in (`{{adminToken}}`). Requires `MANAGE_ORDERS` permission.",
+      "item": [
+        {
+          "name": "Admin: List All Orders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/store/orders?page=1&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "store", "orders"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          },
+          "description": "List all store orders with admin-level filters."
+        },
+        {
+          "name": "Admin: Get Order Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/store/orders/{{storeOrderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "store", "orders", "{{storeOrderId}}"]
+            }
+          },
+          "description": "Admin view of order details."
+        },
+        {
+          "name": "Admin: Add Tracking Update",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_TRANSIT\",\n  \"note\": \"Package left Lagos warehouse, expected delivery in 2-3 business days\",\n  \"carrier\": \"DHL\",\n  \"trackingNumber\": \"TRK123456789\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/store/orders/{{storeOrderId}}/tracking",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "store", "orders", "{{storeOrderId}}", "tracking"]
+            }
+          },
+          "description": "Add a tracking update to an order (PENDING, PROCESSING, IN_TRANSIT, DELIVERED, etc.)."
+        },
+        {
+          "name": "Admin: Mark Order Delivered",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/store/orders/{{storeOrderId}}/deliver",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "store", "orders", "{{storeOrderId}}", "deliver"]
+            }
+          },
+          "description": "Mark an order as delivered to the customer."
+        },
+        {
+          "name": "Admin: Get Order Rentals",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/store/orders/{{storeOrderId}}/rentals",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "store", "orders", "{{storeOrderId}}", "rentals"]
+            }
+          },
+          "description": "Admin view of rental details for an order."
+        },
+        {
+          "name": "Admin: Confirm Rental Return",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/v1/admin/store/orders/rentals/{{rentalReservationId}}/confirm-return",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "admin", "store", "orders", "rentals", "{{rentalReservationId}}", "confirm-return"]
+            }
+          },
+          "description": "Admin confirms that a rental item has been returned by the customer."
+        }
+      ]
+    },
+    {
+      "name": "14. Wallet & Banks",
+      "description": "Bank information and account resolution endpoints.",
+      "item": [
+        {
+          "name": "List Banks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/banks",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "banks"]
+            }
+          },
+          "description": "Get list of supported banks. Add `?refresh=true` to force a refresh from the provider."
+        },
+        {
+          "name": "Resolve Bank Account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/banks/resolve-account?accountNumber=0123456789&bankCode=058",
+              "host": ["{{baseUrl}}"],
+              "path": ["v1", "banks", "resolve-account"],
+              "query": [
+                { "key": "accountNumber", "value": "0123456789" },
+                { "key": "bankCode", "value": "058" }
+              ]
+            }
+          },
+          "description": "Resolve a bank account to get the account name (for verification). `accountNumber` must be 10 digits."
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "homeOwnerToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tradePersonToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "homeOwnerId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tradePersonId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jobTypeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jobRequestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "quotationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "jobPaymentReference",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "verificationCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "categoryId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "purchaseProductId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rentalProductId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "shippingAddressId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "cartItemId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "storeOrderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "storeOrderNumber",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "storePaymentReference",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rentalReservationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "messageId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "notificationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "questionId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

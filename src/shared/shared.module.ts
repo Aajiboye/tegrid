@@ -7,11 +7,14 @@ import { CryptoService } from './services/crypto.service';
 import { TokenService } from './services/token.service';
 import { AuthGuard } from 'src/guards/auth.guard';
 import { PushModule } from './push/push.module';
+import { CloudinaryService } from './Cloudinary.service';
+import { CloudinaryController } from './controllers/cloudinary.controller';
 
 @Global()
 @Module({
   imports: [PushModule],
-  providers: [EmailUtilService, PasswordUtilService, OTPUtilService, PhoneUtilService, CryptoService, TokenService, AuthGuard],
-  exports: [EmailUtilService, PasswordUtilService, OTPUtilService, PhoneUtilService, CryptoService, TokenService, AuthGuard],
+  controllers: [CloudinaryController],
+  providers: [EmailUtilService, PasswordUtilService, OTPUtilService, PhoneUtilService, CryptoService, TokenService, AuthGuard, CloudinaryService],
+  exports: [EmailUtilService, PasswordUtilService, OTPUtilService, PhoneUtilService, CryptoService, TokenService, AuthGuard, CloudinaryService],
 })
 export class SharedModule {}

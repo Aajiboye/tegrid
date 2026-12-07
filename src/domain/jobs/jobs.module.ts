@@ -8,6 +8,11 @@ import { QuotationRevision, QuotationRevisionSchema } from './models/quotation-r
 import { Payment, PaymentSchema } from './models/payment.model';
 import { Release, ReleaseSchema } from './models/release.model';
 import { Review, ReviewSchema } from './models/review.model';
+import { Complaint, ComplaintSchema } from './models/complaint.model';
+import { ComplaintRepository } from './repositories/complaint.repo';
+import { ComplaintService } from './services/complaint.service';
+import { ComplaintController } from './controllers/complaint.controller';
+import { AdminComplaintController } from './controllers/admin-complaint.controller';
 import { JobTypeRepository } from './repositories/job-type.repo';
 import { JobRequestRepository } from './repositories/job-request.repo';
 import { JobRequestQuotationRepository } from './repositories/job-request-quotation.repo';
@@ -55,6 +60,7 @@ import { HomeOwnerReportingService } from './services/home-owner-reporting.servi
             { name: Payment.name, schema: PaymentSchema },
             { name: Release.name, schema: ReleaseSchema },
             { name: Review.name, schema: ReviewSchema },
+            { name: Complaint.name, schema: ComplaintSchema },
         ]),
         SharedModule,
         forwardRef(() => UserModule),
@@ -75,6 +81,8 @@ import { HomeOwnerReportingService } from './services/home-owner-reporting.servi
         PaymentRepository,
         ReleaseRepository,
         ReviewRepository,
+        ComplaintRepository,
+        ComplaintService,
         JobRequestQuotationService,
         TradePersonReportingService,
         HomeOwnerReportingService,
@@ -88,6 +96,8 @@ import { HomeOwnerReportingService } from './services/home-owner-reporting.servi
         TradePersonContractController,
         PaymentController,
         ReviewsController,
+        ComplaintController,
+        AdminComplaintController,
         TradePersonReportingController,
         HomeOwnerReportingController,
     ],

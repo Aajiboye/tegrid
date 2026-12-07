@@ -65,6 +65,39 @@ export class TradePerson {
 
     @Prop({ type: String, default: null })
     locationAddress?: String;
+
+    @Prop({
+      type: {
+        notifications: {
+          jobUpdates: { type: Boolean, default: true },
+          quoteAlerts: { type: Boolean, default: true },
+          messages: { type: Boolean, default: true },
+          reviewsAndRatings: { type: Boolean, default: true },
+        },
+        privacy: {
+          shareLocation: { type: Boolean, default: true },
+          publicProfile: { type: Boolean, default: true },
+          usageAnalytics: { type: Boolean, default: true },
+        },
+      },
+      default: {
+        notifications: { jobUpdates: true, quoteAlerts: true, messages: true, reviewsAndRatings: true },
+        privacy: { shareLocation: true, publicProfile: true, usageAnalytics: true },
+      },
+    })
+    settings?: {
+      notifications: {
+        jobUpdates: boolean;
+        quoteAlerts: boolean;
+        messages: boolean;
+        reviewsAndRatings: boolean;
+      };
+      privacy: {
+        shareLocation: boolean;
+        publicProfile: boolean;
+        usageAnalytics: boolean;
+      };
+    };
 }
 
 export const TradePersonSchema = SchemaFactory.createForClass(TradePerson);

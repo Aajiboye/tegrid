@@ -33,6 +33,7 @@ import { ReleaseRepository } from '../repositories/release.repo';
 import { ReviewRepository } from '../repositories/review.repo';
 import { NotificationService } from '../../notifications/services/notification.service';
 import { UserType } from '../../identity/enums/user-types.enum';
+import { SettingsCheckerService } from 'src/domain/settings/services/settings-checker.service';
 
 @Injectable()
 export class JobRequestQuotationService {
@@ -51,6 +52,7 @@ export class JobRequestQuotationService {
     private readonly messagingService: MessagingService,
     private readonly notificationService: NotificationService,
     private readonly configService: ConfigService,
+    private readonly settingsChecker: SettingsCheckerService,
   ) {}
 
   private mapTradePerson(tradePerson: any): { _id: string; userName?: string; email?: string; profileAvatar?: string } | null {
@@ -427,6 +429,7 @@ export class JobRequestQuotationService {
       metadata: { previousStatus: doc.reviewStatus, reason },
     });
 
+    if (await this.settingsChecker.canNotify(updated.tradePerson.toString(), UserType.TRADESPERSON, 'quoteAlerts')) {
     await this.notificationService.create({
       userId: updated.tradePerson.toString(),
       userType: UserType.TRADESPERSON,
@@ -442,6 +445,7 @@ export class JobRequestQuotationService {
         screen: 'QuoteDetails',
       },
     });
+    }
 
     return this.mapToResponse(updated);
   }
@@ -491,6 +495,7 @@ export class JobRequestQuotationService {
       metadata: { acceptedBy: homeOwnerId },
     });
 
+    if (await this.settingsChecker.canNotify(updated.tradePerson.toString(), UserType.TRADESPERSON, 'quoteAlerts')) {
     await this.notificationService.create({
       userId: updated.tradePerson.toString(),
       userType: UserType.TRADESPERSON,
@@ -503,6 +508,7 @@ export class JobRequestQuotationService {
         screen: 'QuoteDetails',
       },
     });
+    }
 
     return this.mapToResponse(updated);
   }
@@ -548,6 +554,7 @@ export class JobRequestQuotationService {
       metadata: { rejectedBy: homeOwnerId, reason },
     });
 
+    if (await this.settingsChecker.canNotify(updated.tradePerson.toString(), UserType.TRADESPERSON, 'quoteAlerts')) {
     await this.notificationService.create({
       userId: updated.tradePerson.toString(),
       userType: UserType.TRADESPERSON,
@@ -560,6 +567,7 @@ export class JobRequestQuotationService {
         screen: 'QuoteDetails',
       },
     });
+    }
 
     return this.mapToResponse(updated);
   }
@@ -664,6 +672,7 @@ export class JobRequestQuotationService {
         `Your verification code for this job is: ${verificationCode}. Present it to the homeowner when you arrive.`,
       );
 
+      if (await this.settingsChecker.canNotify(quotation.tradePerson.toString(), UserType.TRADESPERSON, 'quoteAlerts')) {
       await this.notificationService.create({
         userId: quotation.tradePerson.toString(),
         userType: UserType.TRADESPERSON,
@@ -676,6 +685,7 @@ export class JobRequestQuotationService {
           screen: 'QuoteDetails',
         },
       });
+      }
 
       await this.eventRepo.create({
         quotation: quotation._id,
@@ -840,6 +850,7 @@ export class JobRequestQuotationService {
 
     await this.paymentRepo.updateById(payment._id.toString(), { status: 'RELEASED' });
 
+    if (await this.settingsChecker.canNotify(quotation.tradePerson.toString(), UserType.TRADESPERSON, 'quoteAlerts')) {
     await this.notificationService.create({
       userId: quotation.tradePerson.toString(),
       userType: UserType.TRADESPERSON,
@@ -853,6 +864,7 @@ export class JobRequestQuotationService {
         screen: 'QuoteDetails',
       },
     });
+    }
 
     await this.eventRepo.create({
       quotation: quotation._id,
@@ -1091,6 +1103,22 @@ export class JobRequestQuotationService {
       rating: dto.rating,
       comment: dto.comment,
     });
+
+    // Notify the trade person about the new review
+    if (await this.settingsChecker.canNotify(quotation.tradePerson.toString(), UserType.TRADESPERSON, 'reviewsAndRatings')) {
+      await this.notificationService.create({
+        userId: quotation.tradePerson.toString(),
+        userType: UserType.TRADESPERSON,
+        type: 'NEW_REVIEW',
+        title: 'New review received',
+        message: `A homeowner has left you a ${dto.rating}-star review.`,
+        data: {
+          jobRequestId,
+          reviewId: review._id.toString(),
+          screen: 'Reviews',
+        },
+      });
+    }
 
     return this.mapReviewToDto(review);
   }

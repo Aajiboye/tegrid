@@ -9,6 +9,7 @@ import { HomeOwner } from '../../identity/models/home-owner-user.model';
 import { TradePerson } from '../../identity/models/trade-person-user.model';
 import { UserType } from '../../identity/enums/user-types.enum';
 import { NotificationService } from '../../notifications/services/notification.service';
+import { SettingsCheckerService } from 'src/domain/settings/services/settings-checker.service';
 import { JobRequest } from '../../jobs/models/job-request.model';
 
 type UserProfile = {
@@ -28,6 +29,7 @@ export class MessagingService {
     @InjectModel(JobRequest.name) private readonly jobRequestModel: Model<JobRequest>,
     private readonly eventEmitter: EventEmitter2,
     private readonly notificationService: NotificationService,
+    private readonly settingsChecker: SettingsCheckerService,
   ) {}
 
   private mapToDto(doc: any, senderProfile?: UserProfile, recipientProfile?: UserProfile) {
@@ -59,6 +61,10 @@ export class MessagingService {
     content: string,
     messageId: string,
   ): Promise<void> {
+    const canNotify = await this.settingsChecker.canNotify(recipientId, recipientType, 'messages');
+    if (!canNotify) {
+      return;
+    }
     await this.notificationService.create({
       userId: recipientId,
       userType: recipientType,

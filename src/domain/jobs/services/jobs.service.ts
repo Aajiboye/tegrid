@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JobTypeRepository } from '../repositories/job-type.repo';
 import { JobRequestRepository } from '../repositories/job-request.repo';
@@ -12,9 +12,12 @@ import { HomeOwnerKycService } from 'src/domain/identity/services/home-owner-kyc
 import { TradePersonKycService } from 'src/domain/identity/services/trade-person-kyc.service';
 import { TradePersonKycRepository } from '../../identity/repositories/trade-person-kyc.repo';
 import { NotificationService } from '../../notifications/services/notification.service';
+import { SettingsCheckerService } from 'src/domain/settings/services/settings-checker.service';
 
 @Injectable()
 export class JobsService {
+  private readonly logger = new Logger(JobsService.name);
+
   constructor(
     private readonly jobTypeRepo: JobTypeRepository,
     private readonly jobReqRepo: JobRequestRepository,
@@ -24,6 +27,7 @@ export class JobsService {
     private readonly tradePersonKycService: TradePersonKycService,
     private readonly notificationService: NotificationService,
     private readonly configService: ConfigService,
+    private readonly settingsChecker: SettingsCheckerService,
   ) {}
 
   private mapJobRequestToDto(it: any) {
@@ -130,17 +134,22 @@ export class JobsService {
     const doc = await this.jobReqRepo.create(payload);
 
     if (payload.visibility === 'PRIVATE' && dto.tradespersonId) {
-      await this.notificationService.create({
-        userId: dto.tradespersonId,
-        userType: UserType.TRADESPERSON,
-        type: 'JOB_MATCHED',
-        title: 'New job matched for you',
-        message: `A new private job "${doc.title}" has been matched to you.`,
-        data: {
-          jobRequestId: doc._id.toString(),
-          screen: 'JobDetails',
-        },
-      });
+      const canNotify = await this.settingsChecker.canNotify(dto.tradespersonId, UserType.TRADESPERSON, 'jobUpdates');
+      if (!canNotify) {
+        this.logger.log(`Skipping JOB_MATCHED notification for ${dto.tradespersonId}: jobUpdates disabled`);
+      } else {
+        await this.notificationService.create({
+          userId: dto.tradespersonId,
+          userType: UserType.TRADESPERSON,
+          type: 'JOB_MATCHED',
+          title: 'New job matched for you',
+          message: `A new private job "${doc.title}" has been matched to you.`,
+          data: {
+            jobRequestId: doc._id.toString(),
+            screen: 'JobDetails',
+          },
+        });
+      }
     }
 
     if (payload.visibility === 'PUBLIC' && doc.location?.coordinates?.length === 2) {
@@ -158,6 +167,13 @@ export class JobsService {
           tradePerson.mainTradeCategory?._id?.toString() ||
           tradePerson.mainTradeCategory?.toString();
         if (tradePersonMainTradeId !== doc.jobType.toString()) continue;
+
+        const canNotify = await this.settingsChecker.canNotify(
+          tradePerson._id.toString(),
+          UserType.TRADESPERSON,
+          'jobUpdates',
+        );
+        if (!canNotify) continue;
 
         await this.notificationService.create({
           userId: tradePerson._id.toString(),
@@ -185,17 +201,22 @@ export class JobsService {
         tradespersonId: new Types.ObjectId(user._id),
       };
 
+      // Check if the trade person has disabled location sharing
+      const shareLocation = await this.settingsChecker.hasPrivacy(user._id, UserType.TRADESPERSON, 'shareLocation');
+
       let kycLocation: { type: 'Point'; coordinates: [number, number] } | null = null;
       let additionalServiceAreas: { type: 'Point'; coordinates: [number, number] }[] = [];
-      try {
-        const kycProfile = await this.tradePersonKycService.getKycProfile(user as any);
-        kycLocation = kycProfile?.location || null;
-        additionalServiceAreas = (kycProfile?.serviceAreas || [])
-          .map((area: any) => area?.location)
-          .filter((loc: any) => loc?.coordinates?.length === 2);
-      } catch {
-        kycLocation = null;
-        additionalServiceAreas = [];
+      if (shareLocation) {
+        try {
+          const kycProfile = await this.tradePersonKycService.getKycProfile(user as any);
+          kycLocation = kycProfile?.location || null;
+          additionalServiceAreas = (kycProfile?.serviceAreas || [])
+            .map((area: any) => area?.location)
+            .filter((loc: any) => loc?.coordinates?.length === 2);
+        } catch {
+          kycLocation = null;
+          additionalServiceAreas = [];
+        }
       }
 
       const allServiceLocations = [

@@ -10,7 +10,8 @@ export type NotificationType =
   | 'QUOTE_PAID'
   | 'PAYMENT_RELEASED'
   | 'JOB_COMPLETED'
-  | 'NEW_MESSAGE';
+  | 'NEW_MESSAGE'
+  | 'NEW_REVIEW';
 
 @Schema()
 export class Notification {

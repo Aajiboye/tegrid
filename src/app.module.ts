@@ -17,6 +17,8 @@ import { NotificationsModule } from './domain/notifications/notifications.module
 import { PushModule } from './shared/push/push.module';
 import { CompetencyAssessmentModule } from './domain/competency-assessment/competency-assessment.module';
 import { StoreModule } from './domain/store/store.module';
+import { LearningModule } from './domain/learning/learning.module';
+import { SettingsModule } from './domain/settings/settings.module';
 import { CommunityModule } from './domain/community/community.module';
 
 const configService = new ConfigService();
@@ -45,6 +47,8 @@ const configService = new ConfigService();
     NotificationsModule,
     CompetencyAssessmentModule,
     StoreModule,
+    LearningModule,
+    SettingsModule,
     CommunityModule,
   ],
   controllers: [AppController],

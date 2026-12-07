@@ -285,7 +285,16 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
 
     async listApprovedTradePersons(): Promise<any[]> {
         const approvedProfiles = await this.tradePersonKycRepo.findApprovedProfiles();
-        return approvedProfiles.map((profile: any) => {
+        return approvedProfiles
+            .filter((profile: any) => {
+                const user = profile.user;
+                // Filter out users who have disabled public profile
+                if (user?.settings?.privacy?.publicProfile === false) {
+                    return false;
+                }
+                return true;
+            })
+            .map((profile: any) => {
             const user = profile.user;
             const mainTrade = user?.mainTradeCategory;
             return {

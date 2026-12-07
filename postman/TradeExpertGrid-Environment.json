@@ -1,0 +1,91 @@
+{
+  "name": "TradeExpertGrid - QA Environment",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "default",
+      "enabled": true,
+      "description": "Base URL of the TradeExpertGrid API server. Change this to point to your target environment (e.g. staging, production)."
+    },
+    {
+      "key": "homeOwnerEmail",
+      "value": "homeowner@example.com",
+      "type": "default",
+      "enabled": true,
+      "description": "Email/identifier for the HomeOwner test account. Used in Auth requests."
+    },
+    {
+      "key": "homeOwnerPassword",
+      "value": "Password@123",
+      "type": "secret",
+      "enabled": true,
+      "description": "Password for the HomeOwner test account."
+    },
+    {
+      "key": "tradePersonEmail",
+      "value": "tradeperson@example.com",
+      "type": "default",
+      "enabled": true,
+      "description": "Email/identifier for the TradePerson test account."
+    },
+    {
+      "key": "tradePersonPassword",
+      "value": "Password@123",
+      "type": "secret",
+      "enabled": true,
+      "description": "Password for the TradePerson test account."
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@tradeexpertgrid.com",
+      "type": "default",
+      "enabled": true,
+      "description": "Email for the Admin test account."
+    },
+    {
+      "key": "adminPassword",
+      "value": "Password@123",
+      "type": "secret",
+      "enabled": true,
+      "description": "Password for the Admin test account."
+    },
+    {
+      "key": "homeOwnerPhone",
+      "value": "+2348012345678",
+      "type": "default",
+      "enabled": true,
+      "description": "Phone number used for HomeOwner KYC phone verification."
+    },
+    {
+      "key": "tradePersonPhone",
+      "value": "+2348123456789",
+      "type": "default",
+      "enabled": true,
+      "description": "Phone number used for TradePerson KYC phone verification."
+    },
+    {
+      "key": "testOtp",
+      "value": "123456",
+      "type": "default",
+      "enabled": true,
+      "description": "Test OTP value for email and phone verification (development/staging only)."
+    },
+    {
+      "key": "bankCode",
+      "value": "058",
+      "type": "default",
+      "enabled": true,
+      "description": "Bank code for account resolution and TradePerson bank details (058 = GTBank)."
+    },
+    {
+      "key": "accountNumber",
+      "value": "0123456789",
+      "type": "default",
+      "enabled": true,
+      "description": "Test bank account number used for KYC bank details and account resolution."
+    }
+  ],
+  "_postman_exported_at": "2026-11-09T10:00:00.000Z",
+  "_postman_exported_using": "OpenCode Agent"
+}

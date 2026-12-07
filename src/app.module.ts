@@ -19,6 +19,7 @@ import { CompetencyAssessmentModule } from './domain/competency-assessment/compe
 import { StoreModule } from './domain/store/store.module';
 import { LearningModule } from './domain/learning/learning.module';
 import { SettingsModule } from './domain/settings/settings.module';
+import { CommunityModule } from './domain/community/community.module';
 
 const configService = new ConfigService();
 
@@ -48,6 +49,7 @@ const configService = new ConfigService();
     StoreModule,
     LearningModule,
     SettingsModule,
+    CommunityModule,
   ],
   controllers: [AppController],
   providers: [AppService, TokenService, CryptoService],

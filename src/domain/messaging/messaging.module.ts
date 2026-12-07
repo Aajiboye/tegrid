@@ -9,6 +9,7 @@ import { MessagingService } from './services/messaging.service';
 import { MessagingController } from './controllers/messaging.controller';
 import { MessagingGateway } from './gateways/messaging.gateway';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
       { name: JobRequest.name, schema: JobRequestSchema },
     ]),
     NotificationsModule,
+    SettingsModule,
   ],
   providers: [MessageRepository, MessagingService, MessagingGateway],
   controllers: [MessagingController],

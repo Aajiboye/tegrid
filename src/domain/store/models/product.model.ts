@@ -99,5 +99,4 @@ ProductSchema.set('timestamps', true);
 
 ProductSchema.index({ status: 1, category: 1 });
 ProductSchema.index({ status: 1, type: 1 });
-ProductSchema.index({ sku: 1 });
 ProductSchema.index({ name: 'text', description: 'text' });

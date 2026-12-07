@@ -6,7 +6,7 @@ import { TokenRepository } from '../repositories/token.repo';
 import { PasswordUtilService } from '../../../shared/utils/password.util';
 import { OTPUtilService } from '../../../shared/utils/otp.utils';
 import { ConfigService } from '@nestjs/config';
-import { BankDetailsDto, HealthAndSafetyComplianceDto, PoliceCharacterReportDto, TradePersonIdentityVerificationDto, TradePersonKycStatusResponse, TradePersonProfileDto } from '../dtos/tradeperson.kyc.dto';
+import { BankDetailsDto, HealthAndSafetyComplianceDto, PoliceCharacterReportDto, ServiceAreaDto, TradePersonIdentityVerificationDto, TradePersonKycStatusResponse, TradePersonProfileDto } from '../dtos/tradeperson.kyc.dto';
 import { BaseAuthService } from './base.auth.service';
 import mongoose from 'mongoose';
 import { CryptoService } from '../../../shared/services/crypto.service';
@@ -46,7 +46,9 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
             addressProofUrl: profile.addressProofUrl,
             dob: profile.dob,
             homeAddress: profile.homeAddress,
+            tradeAddress: profile.tradeAddress,
             location: profile.location,
+            serviceAreas: profile.serviceAreas || [],
             healthAndSafetyCertificateUrl: profile.healthAndSafetyCertificateUrl,
             healthAndSafetyCertificateExpiryDate: profile.healthAndSafetyCertificateExpiryDate,
             healthAndSafetyCertificateIssueDate: profile.healthAndSafetyCertificateIssueDate,
@@ -70,12 +72,12 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
     async getKycStatus(user: TradePerson): Promise<TradePersonKycStatusResponse> {
         const profile = await this.tradePersonKycRepo.findOne({ user: new mongoose.Types.ObjectId(user._id) }) || {};
         const profileItemsList = ["firstName", "lastName", "phoneNumber", "pinHash"];
-        const personalInfoList = ["dob", "homeAddress"];
+        const personalInfoList = ["homeAddress", "dob"];
         const identityItemsList = ["identityType", "identityData", "photoIdUrl", "addressProofUrl"];
-        const healthAndSafetyComplianceItemsList = ["certificateUrl", "issuedDate", "expiryDate"];
+        const healthAndSafetyComplianceItemsList = ["healthAndSafetyCertificateUrl", "healthAndSafetyCertificateExpiryDate", "healthAndSafetyCertificateIssueDate"];
         const policeCharacterReportItemsList = ["policeCharacterReportUrl"];
         const bankDetailsItemsList = ["bankAccounts"];
-        const mainTradeItemsList = ["mainTrade"];
+        const mainTradeItemsList = ["mainTradeCategory"];
         return {
             profileCompleted: profileItemsList.every(item => !!profile[item]),
             personalInformationCompleted: personalInfoList.every(item => !!profile[item]),
@@ -163,13 +165,26 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
         address: string,
         addressProofUrl: string,
         location?: { type: 'Point'; coordinates: [number, number] },
+        serviceAreas?: ServiceAreaDto[],
     ): Promise<TradePersonProfileDto> {
-        const profile: any = { address, addressProofUrl, homeAddress: address };
+        const profile: any = { address, addressProofUrl, tradeAddress: address };
         if (location?.coordinates?.length === 2) {
             profile.location = {
                 type: 'Point',
                 coordinates: location.coordinates,
             };
+        }
+
+        if (Array.isArray(serviceAreas)) {
+            profile.serviceAreas = serviceAreas
+                .filter((area) => area?.address && area?.location?.coordinates?.length === 2)
+                .map((area) => ({
+                    address: area.address,
+                    location: {
+                        type: 'Point',
+                        coordinates: area.location.coordinates,
+                    },
+                }));
         }
 
         const saved = await this.tradePersonKycRepo.updateWithUpsert({ user: new mongoose.Types.ObjectId(user._id) }, profile);

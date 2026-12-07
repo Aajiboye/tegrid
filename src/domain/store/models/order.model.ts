@@ -89,4 +89,3 @@ export const OrderSchema = SchemaFactory.createForClass(Order);
 OrderSchema.set('timestamps', true);
 
 OrderSchema.index({ user: 1, userType: 1, status: 1 });
-OrderSchema.index({ orderNumber: 1 });

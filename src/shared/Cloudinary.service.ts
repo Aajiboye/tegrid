@@ -35,7 +35,7 @@ export class CloudinaryService {
     const params: SignedUrlParams = {
       timestamp,
       upload_preset: uploadPreset,
-      folder: 'artsipify',
+      folder: 'tegrid',
     };
 
     if (payload.eagerTransformations) {

@@ -49,5 +49,3 @@ export class DeliveryTracking {
 
 export const DeliveryTrackingSchema = SchemaFactory.createForClass(DeliveryTracking);
 DeliveryTrackingSchema.set('timestamps', true);
-
-DeliveryTrackingSchema.index({ order: 1 });

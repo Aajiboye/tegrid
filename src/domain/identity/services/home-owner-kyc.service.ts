@@ -57,7 +57,7 @@ export class HomeOwnerKycService extends BaseAuthService implements IHomeOwnerKy
 
     async getKycStatus(user: HomeOwner): Promise<HomeOwnerKycStatusResponse> {
         const profile = await this.homeOwnerKycRepo.findOne({ user: new mongoose.Types.ObjectId(user._id) }) || {};
-        const profileItemsList = ["firstName", "lastName", "middleName", "phoneNumber", "pinHash"];
+        const profileItemsList = ["firstName", "lastName", "phoneNumber", "pinHash"];
         const identityItemsList = ["identityType", "identityData", "photoIdUrl"];
         const addressVerificationItemsList = ["address", "addressProofUrl"];
         return {

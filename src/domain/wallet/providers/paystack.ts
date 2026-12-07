@@ -118,7 +118,7 @@ export class PaystackWalletProvider implements IWalletProvider {
             const response = await axios.post(
                 `${this.baseUrl}/transaction/initialize`,
                 {
-                    email,
+                    email: email || 'siracube@gmail.com',
                     amount,
                     reference,
                     callback_url: callbackUrl,

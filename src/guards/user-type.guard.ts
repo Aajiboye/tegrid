@@ -8,10 +8,14 @@ export class UserTypeGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredUserType = this.reflector.get<UserType>('userType', context.getHandler()) ||
-                            this.reflector.get<UserType>('userType', context.getClass());
+    const rawUserType = this.reflector.get<UserType | UserType[]>('userType', context.getHandler()) ||
+                        this.reflector.get<UserType | UserType[]>('userType', context.getClass());
 
-    if (!requiredUserType) {
+    const requiredUserType = rawUserType
+      ? (Array.isArray(rawUserType) ? rawUserType : [rawUserType])
+      : [];
+
+    if (requiredUserType.length === 0) {
       return true; // No user type restriction
     }
 
@@ -26,8 +30,9 @@ export class UserTypeGuard implements CanActivate {
       return true;
     }
 
-    if (user.userType !== requiredUserType) {
-      throw new ForbiddenException(`Access denied. This endpoint is only accessible to ${requiredUserType} users.`);
+    if (!requiredUserType.includes(user.userType)) {
+      const allowedTypes = requiredUserType.join(' or ');
+      throw new ForbiddenException(`Access denied. This endpoint is only accessible to ${allowedTypes} users.`);
     }
 
     return true;

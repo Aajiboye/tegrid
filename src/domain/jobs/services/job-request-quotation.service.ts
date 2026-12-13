@@ -393,7 +393,7 @@ export class JobRequestQuotationService {
       throw new NotFoundException('Quotation not found');
     }
 
-    if (doc.reviewStatus !== 'PENDING') {
+    if (!['PENDING', 'IN_ADMIN_REVIEW'].includes(doc.reviewStatus)) {
       throw new BadRequestException('Quotation has already been reviewed');
     }
 
@@ -413,7 +413,7 @@ export class JobRequestQuotationService {
       rejectionReason: status === 'ADMIN_REJECTED' ? reason : null,
     };
 
-    const updated = await this.quotationRepo.updateIfPending(quotationId, update);
+    const updated = await this.quotationRepo.updateIfStatus(quotationId, ['PENDING', 'IN_ADMIN_REVIEW'], update);
     if (!updated) {
       throw new BadRequestException('Quotation was already reviewed by another process');
     }
@@ -1166,16 +1166,29 @@ export class JobRequestQuotationService {
       throw new NotFoundException('Quotation not found');
     }
 
+    if (!['PENDING', 'IN_ADMIN_REVIEW'].includes(doc.reviewStatus)) {
+      throw new BadRequestException('Only pending or in-review quotations can be moved to admin review');
+    }
+
+    const updated = await this.quotationRepo.updateIfStatus(
+      quotationId,
+      ['PENDING', 'IN_ADMIN_REVIEW'],
+      { reviewStatus: 'IN_ADMIN_REVIEW' },
+    );
+    if (!updated) {
+      throw new BadRequestException('Quotation is no longer pending or in review');
+    }
+
     await this.eventRepo.create({
-      quotation: doc._id,
-      jobRequest: doc.jobRequest,
-      tradePerson: doc.tradePerson,
+      quotation: updated._id,
+      jobRequest: updated.jobRequest,
+      tradePerson: updated.tradePerson,
       eventType: 'ADMIN_REVIEW',
       notes: 'Quotation moved to admin review',
       performedBy: adminId ? new Types.ObjectId(adminId) : undefined,
     });
 
-    return this.mapToDto(doc);
+    return this.mapToDto(updated);
   }
 
   async getQuotationEvents(quotationId: string, tradePersonId: string) {

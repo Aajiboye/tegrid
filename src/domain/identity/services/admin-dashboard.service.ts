@@ -381,7 +381,7 @@ export class AdminDashboardService {
       this.homeOwnerModel.countDocuments({ deletedAt: null }),
       this.tradePersonModel.countDocuments({ deletedAt: null }),
       this.jobRequestModel.countDocuments({ status: { $ne: JobStatus.COMPLETED } }),
-      this.quotationModel.countDocuments({ reviewStatus: 'PENDING' }),
+      this.quotationModel.countDocuments({ reviewStatus: { $in: ['PENDING', 'IN_ADMIN_REVIEW'] } }),
       this.homeOwnerKycModel.countDocuments({ status: { $ne: 'APPROVED' } }),
       this.tradePersonKycModel.countDocuments({ status: { $ne: 'APPROVED' } }),
       this.rentalReservationModel.countDocuments({}),

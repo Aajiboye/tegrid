@@ -11,7 +11,10 @@ export class Complaint {
   @Prop({ type: Types.ObjectId, ref: 'JobRequest', required: true })
   jobRequest: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'HomeOwner', required: true })
+  @Prop({ type: String, enum: ['HomeOwner', 'TradePerson'], required: true })
+  complainantType: 'HomeOwner' | 'TradePerson';
+
+  @Prop({ type: Types.ObjectId, refPath: 'complainantType', required: true })
   complainant: Types.ObjectId;
 
   @Prop({ type: Types.ObjectId, ref: 'TradePerson', required: true })
@@ -53,6 +56,6 @@ export class Complaint {
 
 export const ComplaintSchema = SchemaFactory.createForClass(Complaint);
 
-ComplaintSchema.index({ complainant: 1, deletedAt: 1, createdAt: -1 });
+ComplaintSchema.index({ complainant: 1, complainantType: 1, deletedAt: 1, createdAt: -1 });
 ComplaintSchema.index({ status: 1, deletedAt: 1 });
 ComplaintSchema.index({ jobRequest: 1 });

@@ -46,12 +46,14 @@ export class ComplaintRepository {
 
   async findPagedByComplainant(
     complainantId: string,
+    complainantType: 'HomeOwner' | 'TradePerson',
     page: number,
     size: number,
     status?: ComplaintStatus,
   ): Promise<PaginatedResponse<Complaint[]>> {
     const filter: any = {
       complainant: new Types.ObjectId(complainantId),
+      complainantType,
       deletedAt: null,
     };
     if (status) filter.status = status;

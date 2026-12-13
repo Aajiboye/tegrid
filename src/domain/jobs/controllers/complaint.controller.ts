@@ -20,13 +20,13 @@ import { UserType } from 'src/domain/identity/enums/user-types.enum';
 @ApiTags('Complaints')
 @Controller('v1')
 @UseGuards(AuthGuard, UserTypeGuard)
-@RequireUserType(UserType.HomeOwner)
+@RequireUserType([UserType.HomeOwner, UserType.TRADESPERSON])
 export class ComplaintController {
   constructor(private readonly complaintService: ComplaintService) {}
 
   @Post('jobs/:jobId/complaints')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'File a complaint about a job (Trade Residents only)' })
+  @ApiOperation({ summary: 'File a complaint about a job (Home Owners and Tradespeople)' })
   @ApiParam({ name: 'jobId', description: 'Job request ID' })
   async create(
     @user() currentUser: any,

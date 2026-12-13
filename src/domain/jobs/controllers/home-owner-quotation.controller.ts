@@ -29,7 +29,7 @@ export class HomeOwnerQuotationController {
 
   @Get('quotations')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'HomeOwner: List admin-approved quotations for a job they created' })
+  @ApiOperation({ summary: 'HomeOwner: List quotations for a job they created' })
   @ApiResponse({ description: 'Quotations retrieved', type: [JobRequestQuotationResponseDto] })
   async listQuotations(
     @user() currentUser: HomeOwner,

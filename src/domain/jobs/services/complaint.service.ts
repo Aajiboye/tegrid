@@ -13,6 +13,12 @@ import { UserType } from 'src/domain/identity/enums/user-types.enum';
 import { PaginatedResponse } from 'src/shared/dtos/pagination';
 import { Complaint } from '../models/complaint.model';
 
+const COMPLAINANT_MODEL_MAP: Record<string, 'HomeOwner' | 'TradePerson'> = {
+  [UserType.HomeOwner]: 'HomeOwner',
+  [UserType.TradesPerson]: 'TradePerson',
+  [UserType.TRADESPERSON]: 'TradePerson',
+};
+
 @Injectable()
 export class ComplaintService {
   constructor(
@@ -20,24 +26,37 @@ export class ComplaintService {
     private readonly jobRequestRepository: JobRequestRepository,
   ) {}
 
-  async create(user: any, jobRequestId: string, dto: CreateComplaintDto) {
-    // Only Home Owners can file complaints
-    if (user.userType !== UserType.HomeOwner) {
-      throw new ForbiddenException('Only Trade Residents can file complaints');
+  private getComplainantType(userType: UserType): 'HomeOwner' | 'TradePerson' {
+    const modelName = COMPLAINANT_MODEL_MAP[userType];
+    if (!modelName) {
+      throw new ForbiddenException('Only Home Owners and Tradespeople can file complaints');
     }
+    return modelName;
+  }
+
+  async create(user: any, jobRequestId: string, dto: CreateComplaintDto) {
+    const complainantType = this.getComplainantType(user.userType);
 
     if (!Types.ObjectId.isValid(jobRequestId)) {
       throw new BadRequestException('Invalid job request ID');
     }
 
-    // Find the job request and verify it belongs to this user
     const jobRequest = await this.jobRequestRepository.findById(jobRequestId);
     if (!jobRequest) {
       throw new NotFoundException('Job request not found');
     }
 
-    if (jobRequest.createdBy.toString() !== user._id.toString()) {
-      throw new ForbiddenException('You can only file complaints for your own jobs');
+    if (complainantType === 'HomeOwner') {
+      if (jobRequest.createdBy.toString() !== user._id.toString()) {
+        throw new ForbiddenException('You can only file complaints for your own jobs');
+      }
+    } else {
+      if (!jobRequest.tradespersonId) {
+        throw new BadRequestException('No tradesperson assigned to this job');
+      }
+      if (jobRequest.tradespersonId.toString() !== user._id.toString()) {
+        throw new ForbiddenException('You can only file complaints for jobs you are assigned to');
+      }
     }
 
     if (!jobRequest.tradespersonId) {
@@ -46,6 +65,7 @@ export class ComplaintService {
 
     const complaint = await this.complaintRepository.create({
       jobRequest: new Types.ObjectId(jobRequestId),
+      complainantType,
       complainant: new Types.ObjectId(user._id),
       tradePerson: jobRequest.tradespersonId,
       category: dto.category,
@@ -64,9 +84,11 @@ export class ComplaintService {
   ): Promise<PaginatedResponse<Complaint[]>> {
     const page = query.page || 1;
     const size = query.size || 10;
+    const complainantType = this.getComplainantType(user.userType);
 
     return this.complaintRepository.findPagedByComplainant(
       user._id,
+      complainantType,
       page,
       size,
       query.status,

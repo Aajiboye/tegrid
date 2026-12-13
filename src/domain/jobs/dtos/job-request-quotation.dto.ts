@@ -275,7 +275,7 @@ export class JobRequestQuotationResponseDto {
   @ApiProperty({ type: [WorkmanshipDto] })
   workmanships: WorkmanshipDto[];
 
-  @ApiProperty({ example: 'PENDING' })
+  @ApiProperty({ example: 'IN_ADMIN_REVIEW' })
   reviewStatus: string;
 
   @ApiPropertyOptional({ example: 'Price is too high' })

@@ -6,6 +6,7 @@ import { Workmanship } from './workmanship.model';
 
 export type QuotationReviewStatus =
   | 'PENDING'
+  | 'IN_ADMIN_REVIEW'
   | 'ADMIN_APPROVED'
   | 'ADMIN_REJECTED'
   | 'HOMEOWNER_ACCEPTED'
@@ -36,7 +37,7 @@ export class JobRequestQuotation {
 
   @Prop({
     type: String,
-    enum: ['PENDING', 'ADMIN_APPROVED', 'ADMIN_REJECTED', 'HOMEOWNER_ACCEPTED', 'HOMEOWNER_REJECTED', 'PAYMENT_COMPLETED'],
+    enum: ['PENDING', 'IN_ADMIN_REVIEW', 'ADMIN_APPROVED', 'ADMIN_REJECTED', 'HOMEOWNER_ACCEPTED', 'HOMEOWNER_REJECTED', 'PAYMENT_COMPLETED'],
     default: 'PENDING',
   })
   reviewStatus?: QuotationReviewStatus;

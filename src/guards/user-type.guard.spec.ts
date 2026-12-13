@@ -8,10 +8,11 @@ describe('UserTypeGuard', () => {
   let guard: UserTypeGuard;
   let reflector: Reflector;
 
-  const createContext = (user: any, requiredUserType?: UserType): ExecutionContext => {
+  const createContext = (user: any, requiredUserType?: UserType | UserType[]): ExecutionContext => {
     const handler = jest.fn();
     if (requiredUserType) {
-      Reflect.defineMetadata('userType', requiredUserType, handler);
+      const metadata = Array.isArray(requiredUserType) ? requiredUserType : [requiredUserType];
+      Reflect.defineMetadata('userType', metadata, handler);
     }
     return {
       switchToHttp: () => ({
@@ -64,5 +65,23 @@ describe('UserTypeGuard', () => {
     );
 
     expect(guard.canActivate(context)).toBe(true);
+  });
+
+  it('should allow access when user type is one of several required types', () => {
+    const context = createContext(
+      { userType: UserType.HomeOwner },
+      [UserType.HomeOwner, UserType.TradesPerson],
+    );
+
+    expect(guard.canActivate(context)).toBe(true);
+  });
+
+  it('should deny access when user type is not among several required types', () => {
+    const context = createContext(
+      { userType: UserType.HomeOwner },
+      [UserType.TradesPerson, UserType.TRADESPERSON],
+    );
+
+    expect(() => guard.canActivate(context)).toThrow(ForbiddenException);
   });
 });

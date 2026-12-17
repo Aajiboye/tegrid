@@ -1,18 +1,22 @@
-import { Controller, Post, Body, UseGuards, Get, Query } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Get, Query, Param } from '@nestjs/common';
 import { JobsService } from '../services/jobs.service';
 import { CreateJobRequestDto } from '../dtos/job-request.dto';
 import { AuthGuard } from 'src/guards/auth.guard';
 import { KycGuard } from 'src/guards/kyc.guard';
 import { user } from 'src/decorators/user.decorator';
 import { RoleGuard } from 'src/guards/role.guard';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { adaptResponse } from 'src/shared/adapters/response.adapter';
 import { PageOptions } from 'src/shared/dtos/pagination';
+import { RiskAssessmentService } from 'src/domain/risk-assessment/services/risk-assessment.service';
 
 @ApiTags('Jobs')
 @Controller('v1/jobs')
 export class JobsController {
-  constructor(private readonly jobsService: JobsService) {}
+  constructor(
+    private readonly jobsService: JobsService,
+    private readonly riskAssessmentService: RiskAssessmentService,
+  ) {}
 
   @UseGuards(AuthGuard, KycGuard)
   @Post()
@@ -32,6 +36,15 @@ export class JobsController {
     const pageOptions: PageOptions = { page: parseInt(page as any, 10) || 1, size: parseInt(pageSize as any, 10) || 10 };
     const docs = await this.jobsService.listForUser(currentUser, pageOptions, q as any);
     return adaptResponse(docs, 'Job requests retrieved successfully');
+  }
+
+  // Get risk summary for a job (accessible by all authenticated users)
+  @UseGuards(AuthGuard)
+  @Get(':jobId/risk-summary')
+  @ApiOperation({ summary: 'Get risk assessment summary for a job (shows assessed status, risk level, and indemnification voided status)' })
+  async getRiskSummary(@Param('jobId') jobId: string) {
+    const result = await this.riskAssessmentService.getRiskSummary(jobId);
+    return adaptResponse(result, 'Risk summary fetched successfully');
   }
 
   // Admin paginated list

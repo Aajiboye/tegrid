@@ -1,0 +1,32 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Types } from 'mongoose';
+import { HazardType } from '../enums/risk-assessment.enum';
+
+@Schema()
+export class Hazard {
+    _id?: Types.ObjectId;
+
+    @Prop({ required: true })
+    question: string;
+
+    @Prop({ default: '' })
+    description: string;
+
+    @Prop({ required: true, enum: HazardType })
+    hazardType: HazardType;
+
+    @Prop({ required: true, min: 1, max: 10 })
+    severityWeight: number;
+
+    @Prop({ type: Types.ObjectId, ref: 'JobType', default: null })
+    jobType: Types.ObjectId | null;
+
+    @Prop({ type: Boolean, default: true })
+    isActive: boolean;
+
+    @Prop({ type: Types.ObjectId, ref: 'Admin', required: true })
+    createdBy: Types.ObjectId;
+}
+
+export const HazardSchema = SchemaFactory.createForClass(Hazard);
+HazardSchema.set('timestamps', true);

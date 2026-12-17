@@ -43,7 +43,7 @@ export class RiskAssessmentService {
         }
 
         // Build response objects with validated data
-        const hazardMap = new Map(hazards.map((h) => h._id!.toString()));
+        const hazardMap = new Map(hazards.map((h) => [h._id!.toString(), h]));
         let totalScore = 0;
         const responses = dto.responses.map((r: HazardAnswerDto) => {
             const hazard = hazards.find((h) => h._id!.toString() === r.hazardId);
@@ -148,9 +148,9 @@ export class RiskAssessmentService {
         };
     }
 
-    async findAllAssessments(page: number, limit: number, status?: RiskAssessmentStatus) {
+    async findAllAssessments(page: number, size: number, status?: RiskAssessmentStatus) {
         return this.riskAssessmentRepository.findAll(
-            { page, limit },
+            { page, size },
             { status },
         );
     }

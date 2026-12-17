@@ -4,7 +4,6 @@ import { Model, Types } from 'mongoose';
 import { RiskAssessment } from '../models/risk-assessment.model';
 import { RiskAssessmentStatus } from '../enums/risk-assessment.enum';
 import { PageOptions, PaginatedResponse } from 'src/shared/dtos/pagination';
-import { paginateQuery } from 'src/shared/utils/pagination.util';
 
 @Injectable()
 export class RiskAssessmentRepository {
@@ -41,13 +40,33 @@ export class RiskAssessmentRepository {
     async findAll(
         pageOptions: PageOptions,
         filters: { status?: RiskAssessmentStatus; jobTypeId?: string } = {},
-    ): Promise<PaginatedResponse<RiskAssessment>> {
+    ): Promise<PaginatedResponse<RiskAssessment[]>> {
+        const limit = pageOptions?.size || 10;
+        const page = pageOptions?.page || 1;
+        const skip = (page - 1) * limit;
+
         const query: any = {};
         if (filters.status) query.status = filters.status;
 
-        const baseQuery = this.riskAssessmentModel.find(query);
+        const items = await this.riskAssessmentModel
+            .find(query)
+            .limit(limit)
+            .skip(skip)
+            .sort({ createdAt: -1 })
+            .lean();
 
-        return paginateQuery(baseQuery, pageOptions);
+        const count = await this.riskAssessmentModel.countDocuments(query).exec();
+        const pageTotal = Math.ceil(count / limit);
+
+        const pagedResponse = new PaginatedResponse<RiskAssessment[]>();
+        pagedResponse.data = items;
+        pagedResponse.page = page;
+        pagedResponse.size = limit;
+        pagedResponse.pageTotal = pageTotal;
+        pagedResponse.hasNext = page < pageTotal;
+        pagedResponse.hasPrevious = page > 1;
+
+        return pagedResponse;
     }
 
     async countByJobId(jobRequestId: string | Types.ObjectId): Promise<number> {

@@ -37,6 +37,38 @@ export class RiskAssessmentRepository {
             .lean();
     }
 
+    async findByTradePerson(
+        tradePersonId: string | Types.ObjectId,
+        pageOptions: PageOptions,
+    ): Promise<PaginatedResponse<RiskAssessment[]>> {
+        const limit = pageOptions?.size || 10;
+        const page = pageOptions?.page || 1;
+        const skip = (page - 1) * limit;
+
+        const query = { tradePerson: new Types.ObjectId(tradePersonId) };
+
+        const items = await this.riskAssessmentModel
+            .find(query)
+            .limit(limit)
+            .skip(skip)
+            .sort({ createdAt: -1 })
+            .populate('jobRequest')
+            .lean();
+
+        const count = await this.riskAssessmentModel.countDocuments(query).exec();
+        const pageTotal = Math.ceil(count / limit);
+
+        const pagedResponse = new PaginatedResponse<RiskAssessment[]>();
+        pagedResponse.data = items;
+        pagedResponse.page = page;
+        pagedResponse.size = limit;
+        pagedResponse.pageTotal = pageTotal;
+        pagedResponse.hasNext = page < pageTotal;
+        pagedResponse.hasPrevious = page > 1;
+
+        return pagedResponse;
+    }
+
     async findAll(
         pageOptions: PageOptions,
         filters: { status?: RiskAssessmentStatus; jobTypeId?: string } = {},

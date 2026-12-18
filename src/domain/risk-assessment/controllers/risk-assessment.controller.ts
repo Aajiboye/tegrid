@@ -4,9 +4,10 @@ import {
     Post,
     Body,
     Param,
+    Query,
     UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { AuthGuard } from 'src/guards/auth.guard';
 import { UserTypeGuard } from 'src/guards/user-type.guard';
 import { RequireUserType } from 'src/decorators/require-user-type.decorator';
@@ -15,6 +16,7 @@ import { user } from 'src/decorators/user.decorator';
 import { adaptResponse } from 'src/shared/adapters/response.adapter';
 import { RiskAssessmentService } from '../services/risk-assessment.service';
 import { EvaluateRiskDto } from '../dtos/evaluate-risk.dto';
+import { PageOptions } from 'src/shared/dtos/pagination';
 
 @ApiTags('Risk Assessment')
 @ApiBearerAuth()
@@ -22,6 +24,24 @@ import { EvaluateRiskDto } from '../dtos/evaluate-risk.dto';
 @Controller('v1/risk-assessment')
 export class RiskAssessmentController {
     constructor(private readonly riskAssessmentService: RiskAssessmentService) {}
+
+    @Get('my')
+    @ApiOperation({ summary: 'List my risk assessments (for trade person or homeowner)' })
+    @ApiQuery({ name: 'page', required: false, type: Number })
+    @ApiQuery({ name: 'size', required: false, type: Number })
+    async listMyAssessments(
+        @user() user: any,
+        @Query('page') page: number = 1,
+        @Query('size') size: number = 10,
+    ) {
+        const pageOptions: PageOptions = { page, size };
+        const result = await this.riskAssessmentService.listMyAssessments(
+            user._id,
+            user.userType,
+            pageOptions,
+        );
+        return adaptResponse(result, 'Assessments fetched successfully');
+    }
 
     @Get('hazards/by-job-type/:jobTypeId')
     @ApiOperation({ summary: 'Get applicable hazards/risk questions for a job type' })

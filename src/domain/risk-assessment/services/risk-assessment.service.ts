@@ -7,6 +7,7 @@ import { EvaluateRiskDto, HazardAnswerDto } from '../dtos/evaluate-risk.dto';
 import { RiskAssessment } from '../models/risk-assessment.model';
 import { RiskLevel, RiskAssessmentStatus } from '../enums/risk-assessment.enum';
 import { JobRequest } from 'src/domain/jobs/models/job-request.model';
+import { PageOptions, PaginatedResponse } from 'src/shared/dtos/pagination';
 
 @Injectable()
 export class RiskAssessmentService {
@@ -14,6 +15,7 @@ export class RiskAssessmentService {
         private readonly riskAssessmentRepository: RiskAssessmentRepository,
         private readonly hazardRepository: HazardRepository,
         @InjectModel(JobRequest.name) private readonly jobRequestModel: Model<JobRequest>,
+        @InjectModel(RiskAssessment.name) private readonly riskAssessmentModel: Model<RiskAssessment>,
     ) {}
 
     async getHazardsForJobType(jobTypeId: string) {
@@ -146,6 +148,51 @@ export class RiskAssessmentService {
             indemnificationVoided: assessment.status !== RiskAssessmentStatus.COMPLETED,
             assessedAt: assessment.completedAt || undefined,
         };
+    }
+
+    async listMyAssessments(
+        userId: string,
+        userType: string,
+        pageOptions: PageOptions,
+    ): Promise<PaginatedResponse<RiskAssessment[]>> {
+        if (userType === 'TRADES_PERSON' || userType === 'TRADESPERSON') {
+            return this.riskAssessmentRepository.findByTradePerson(userId, pageOptions);
+        }
+
+        // For homeowners, find assessments by their job requests
+        const userJobs = await this.jobRequestModel
+            .find({ createdBy: new Types.ObjectId(userId) })
+            .select('_id')
+            .lean();
+        const jobIds = userJobs.map((j) => j._id);
+
+        const limit = pageOptions?.size || 10;
+        const page = pageOptions?.page || 1;
+        const skip = (page - 1) * limit;
+
+        const query = { jobRequest: { $in: jobIds } };
+
+        const items = await this.riskAssessmentModel
+            .find(query)
+            .limit(limit)
+            .skip(skip)
+            .sort({ createdAt: -1 })
+            .populate('jobRequest')
+            .populate('tradePerson')
+            .lean();
+
+        const count = await this.riskAssessmentModel.countDocuments(query).exec();
+        const pageTotal = Math.ceil(count / limit);
+
+        const pagedResponse = new PaginatedResponse<RiskAssessment[]>();
+        pagedResponse.data = items;
+        pagedResponse.page = page;
+        pagedResponse.size = limit;
+        pagedResponse.pageTotal = pageTotal;
+        pagedResponse.hasNext = page < pageTotal;
+        pagedResponse.hasPrevious = page > 1;
+
+        return pagedResponse;
     }
 
     async findAllAssessments(page: number, size: number, status?: RiskAssessmentStatus) {

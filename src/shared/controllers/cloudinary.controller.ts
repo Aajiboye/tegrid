@@ -6,8 +6,6 @@ import { AuthGuard } from 'src/guards/auth.guard';
 import { adaptResponse } from 'src/shared/adapters/response.adapter';
 
 @ApiTags('Uploads')
-@ApiBearerAuth()
-@UseGuards(AuthGuard)
 @Controller('v1/uploads')
 export class CloudinaryController {
   constructor(private readonly cloudinaryService: CloudinaryService) {}

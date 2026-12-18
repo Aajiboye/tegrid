@@ -7,6 +7,7 @@ import {
 import { Types } from 'mongoose';
 import { ComplaintRepository } from '../repositories/complaint.repo';
 import { JobRequestRepository } from '../repositories/job-request.repo';
+import { JobRequestQuotationRepository } from '../repositories/job-request-quotation.repo';
 import { CreateComplaintDto, UpdateComplaintStatusDto, ComplaintQueryDto } from '../dtos/complaint.dto';
 import { ComplaintStatus } from '../enums/complaint.enum';
 import { UserType } from 'src/domain/identity/enums/user-types.enum';
@@ -24,6 +25,7 @@ export class ComplaintService {
   constructor(
     private readonly complaintRepository: ComplaintRepository,
     private readonly jobRequestRepository: JobRequestRepository,
+    private readonly quotationRepository: JobRequestQuotationRepository,
   ) {}
 
   private getComplainantType(userType: UserType): 'HomeOwner' | 'TradePerson' {
@@ -45,29 +47,32 @@ export class ComplaintService {
     if (!jobRequest) {
       throw new NotFoundException('Job request not found');
     }
-
     if (complainantType === 'HomeOwner') {
       if (jobRequest.createdBy.toString() !== user._id.toString()) {
         throw new ForbiddenException('You can only file complaints for your own jobs');
       }
     } else {
-      if (!jobRequest.tradespersonId) {
-        throw new BadRequestException('No tradesperson assigned to this job');
-      }
-      if (jobRequest.tradespersonId.toString() !== user._id.toString()) {
+      if (jobRequest?.tradespersonId?.toString() !== user._id.toString()) {
         throw new ForbiddenException('You can only file complaints for jobs you are assigned to');
       }
     }
 
-    if (!jobRequest.tradespersonId) {
-      throw new BadRequestException('No tradesperson assigned to this job');
+    let tradespersonId = jobRequest.tradespersonId;
+    if (!tradespersonId) {
+      // Fallback: look up the accepted or paid quotation for the tradesperson
+      const quotation = await this.quotationRepository.findAcceptedByJobRequestId(jobRequestId);
+      if (quotation?.tradePerson) {
+        tradespersonId = quotation.tradePerson;
+      } else {
+        throw new BadRequestException('No tradesperson assigned to this job');
+      }
     }
 
     const complaint = await this.complaintRepository.create({
       jobRequest: new Types.ObjectId(jobRequestId),
       complainantType,
       complainant: new Types.ObjectId(user._id),
-      tradePerson: jobRequest.tradespersonId,
+      tradePerson: tradespersonId,
       category: dto.category,
       description: dto.description,
       photos: dto.photos || [],

@@ -28,7 +28,7 @@ export class RiskAssessment {
     @Prop({ type: Types.ObjectId, ref: 'TradePerson', required: true })
     tradePerson: Types.ObjectId;
 
-    @Prop({ required: true, enum: RiskAssessmentStatus, default: RiskAssessmentStatus.SKIPPED })
+    @Prop({ required: true, type: String, enum: RiskAssessmentStatus, default: RiskAssessmentStatus.SKIPPED })
     status: RiskAssessmentStatus;
 
     @Prop({ type: [HazardResponseSchema], default: [] })
@@ -37,7 +37,7 @@ export class RiskAssessment {
     @Prop({ default: 0 })
     overallRiskScore: number;
 
-    @Prop({ enum: RiskLevel, default: RiskLevel.LOW })
+    @Prop({ type: String, enum: RiskLevel, default: RiskLevel.LOW })
     riskLevel: RiskLevel;
 
     @Prop()

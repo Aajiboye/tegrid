@@ -12,7 +12,7 @@ export class Hazard {
     @Prop({ default: '' })
     description: string;
 
-    @Prop({ required: true, enum: HazardType })
+    @Prop({ required: true, enum: HazardType, type: String })
     hazardType: HazardType;
 
     @Prop({ required: true, min: 1, max: 10 })

@@ -256,6 +256,13 @@ export class JobRequestQuotationService {
     return this.mapToDto(doc);
   }
 
+  private async updateJobRequestTradesperson(jobRequestId: string, tradePersonId: string): Promise<void> {
+    const jobRequest = await this.jobRequestRepo.findById(jobRequestId);
+    if (jobRequest && !jobRequest.tradespersonId) {
+      await this.jobRequestRepo.update(jobRequestId, { tradespersonId: new Types.ObjectId(tradePersonId) });
+    }
+  }
+
   private mapEvent(event: any) {
     return {
       _id: event._id.toString(),
@@ -511,6 +518,8 @@ export class JobRequestQuotationService {
     });
     }
 
+    await this.updateJobRequestTradesperson(jobRequestId, updated.tradePerson.toString());
+
     return this.mapToResponse(updated);
   }
 
@@ -662,6 +671,7 @@ export class JobRequestQuotationService {
       const verificationCode = this.generateVerificationCode();
       await this.jobRequestRepo.update(payment.jobRequest.toString(), {
         status: JobStatus.QUOTATION_PAID,
+        tradespersonId: quotation.tradePerson,
         verificationCode,
         verificationCodeGeneratedAt: new Date(),
       });

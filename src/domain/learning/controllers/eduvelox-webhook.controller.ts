@@ -16,10 +16,14 @@ import { EduveloxWebhookPayload } from '../dtos/eduvelox.dto';
 /**
  * Receives incoming webhooks from EduVelox.
  *
- * The route is excluded from Swagger docs as it is an internal integration endpoint.
- * The controller expects the raw body to be available on `req.rawBody`.
- * To guarantee that, configure a raw-body middleware exemption for this route
- * (e.g., in the main bootstrap or via a NestJS middleware).
+ * EduVelox sends webhooks with these headers:
+ *   X-Webhook-Id: <eventId>
+ *   X-Webhook-Event: <eventType>
+ *   X-Webhook-Timestamp: <unix seconds>
+ *   X-Webhook-Signature: sha256=<hex>
+ *
+ * This endpoint is excluded from Swagger docs as it is an internal integration.
+ * Needs `rawBody: true` on NestFactory.create() (already set in main.ts).
  */
 @Controller('v1/learning/webhooks/eduvelox')
 export class EduveloxWebhookController {
@@ -34,10 +38,10 @@ export class EduveloxWebhookController {
   async handleWebhook(
     @Headers('x-webhook-signature') signature: string,
     @Headers('x-webhook-timestamp') timestamp: string,
+    @Headers('x-webhook-id') webhookId: string,
     @Req() req: Request,
   ): Promise<{ received: boolean }> {
-    // Get raw body from the request.
-    // This requires a raw-body middleware exemption for this route.
+    // Get raw body from the request (made available by rawBody: true in NestFactory)
     const rawBody: string | undefined = (req as any).rawBody;
 
     if (!rawBody) {
@@ -52,12 +56,15 @@ export class EduveloxWebhookController {
       throw new BadRequestException('Invalid JSON body');
     }
 
+    // Use the header's eventId if available, fall back to body
+    const eventId = webhookId || payload.eventId;
+
     // Verify webhook signature
     const { valid } = this.provider.verifyWebhookSignature(
       rawBody,
       signature || '',
       timestamp || '',
-      payload.eventId,
+      eventId,
     );
 
     if (!valid) {

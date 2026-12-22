@@ -5,13 +5,14 @@ import { firstValueFrom } from 'rxjs';
 import * as crypto from 'crypto';
 import {
   EduveloxResponse,
-  CreateLearnerRequest,
-  CreateLearnerResponse,
-  CreateEnrollmentRequest,
-  CreateEnrollmentResponse,
-  ListCoursesResponse,
-  CertificateResponse,
-  ListEventsResponse,
+  PaginatedData,
+  Course,
+  LearnerInput,
+  Learner,
+  CreateEnrollmentPayload,
+  Enrollment,
+  Certificate,
+  EduveloxEvent,
 } from '../dtos/eduvelox.dto';
 
 /**
@@ -67,17 +68,25 @@ export class EduveloxProvider {
   }
 
   private async request<T>(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     path: string,
     data?: unknown,
   ): Promise<EduveloxResponse<T>> {
     const url = `${this.baseUrl}${path}`;
     this.logger.debug(`${method} ${url}`);
 
-    const observable =
-      method === 'GET'
-        ? this.http.get<EduveloxResponse<T>>(url, { headers: this.headers })
-        : this.http.post<EduveloxResponse<T>>(url, data, { headers: this.headers });
+    const observable = (() => {
+      switch (method) {
+        case 'GET':
+          return this.http.get<EduveloxResponse<T>>(url, { headers: this.headers });
+        case 'POST':
+          return this.http.post<EduveloxResponse<T>>(url, data, { headers: this.headers });
+        case 'PATCH':
+          return this.http.patch<EduveloxResponse<T>>(url, data, { headers: this.headers });
+        case 'DELETE':
+          return this.http.delete<EduveloxResponse<T>>(url, { headers: this.headers });
+      }
+    })();
 
     const { data: response } = await firstValueFrom(observable);
     return response;
@@ -88,8 +97,14 @@ export class EduveloxProvider {
   /**
    * Verifies an EduVelox webhook signature.
    *
+   * Headers from EduVelox:
+   *   X-Webhook-Id: <eventId>
+   *   X-Webhook-Event: <eventType>
+   *   X-Webhook-Timestamp: <unix seconds>
+   *   X-Webhook-Signature: sha256=<hex>
+   *
    * Steps:
-   *  1. Check `X-Webhook-Timestamp` is within 5 minutes of now.
+   *  1. Check timestamp is within 5 minutes of now.
    *  2. Compute HMAC-SHA256 of `<timestamp>.<rawBody>` using the shared secret.
    *  3. Compare the result with `sha256=<expected>` using constant-time comparison.
    *  4. Skip if `eventId` has already been processed (deduplication).
@@ -142,58 +157,153 @@ export class EduveloxProvider {
     return { valid: true, eventId };
   }
 
+  // ── Utility ────────────────────────────────────────────────────────────
+
+  /** GET /ping — check that the API key works. */
+  async ping(): Promise<EduveloxResponse<Record<string, any>>> {
+    return this.request('GET', '/ping');
+  }
+
   // ── Learner API ─────────────────────────────────────────────────────────
 
-  async createLearner(externalUserId: string): Promise<EduveloxResponse<CreateLearnerResponse>> {
-    return this.request<CreateLearnerResponse>('POST', '/learners', {
-      externalUserId,
-    } satisfies CreateLearnerRequest);
+  /** POST /learners — create or retrieve a learner by externalUserId. */
+  async createLearner(input: LearnerInput): Promise<EduveloxResponse<Learner>> {
+    return this.request<Learner>('POST', '/learners', input);
+  }
+
+  /** GET /learners — list learners, optionally filter by externalUserId. */
+  async listLearners(
+    externalUserId?: string,
+    page = 0,
+    size = 20,
+  ): Promise<EduveloxResponse<PaginatedData<Learner>>> {
+    const params = `?page=${page}&size=${Math.min(Math.max(size, 1), 100)}${
+      externalUserId ? `&externalUserId=${encodeURIComponent(externalUserId)}` : ''
+    }`;
+    return this.request<PaginatedData<Learner>>('GET', `/learners${params}`);
+  }
+
+  /** GET /learners/{learnerId} — retrieve one learner. */
+  async getLearner(learnerId: string): Promise<EduveloxResponse<Learner>> {
+    return this.request<Learner>('GET', `/learners/${learnerId}`);
+  }
+
+  /** PATCH /learners/{learnerId} — update a learner's profile or metadata. */
+  async updateLearner(
+    learnerId: string,
+    input: Partial<LearnerInput>,
+  ): Promise<EduveloxResponse<Learner>> {
+    return this.request<Learner>('PATCH', `/learners/${learnerId}`, input);
   }
 
   // ── Enrollment API ──────────────────────────────────────────────────────
 
+  /** POST /enrollments — enrol a learner in a course. */
   async createEnrollment(
+    payload: CreateEnrollmentPayload,
+  ): Promise<EduveloxResponse<Enrollment>> {
+    return this.request<Enrollment>('POST', '/enrollments', payload);
+  }
+
+  /** GET /enrollments/{enrollmentId} — retrieve an enrolment. */
+  async getEnrollment(enrollmentId: string): Promise<EduveloxResponse<Enrollment>> {
+    return this.request<Enrollment>('GET', `/enrollments/${enrollmentId}`);
+  }
+
+  /** DELETE /enrollments/{enrollmentId} — cancel an enrolment that is not yet completed. */
+  async cancelEnrollment(enrollmentId: string): Promise<EduveloxResponse<Enrollment>> {
+    return this.request<Enrollment>('DELETE', `/enrollments/${enrollmentId}`);
+  }
+
+  /** GET /learners/{learnerId}/enrollments — list a learner's enrolments. */
+  async listLearnerEnrollments(
     learnerId: string,
-    courseId: string,
-  ): Promise<EduveloxResponse<CreateEnrollmentResponse>> {
-    return this.request<CreateEnrollmentResponse>('POST', '/enrollments', {
-      learnerId,
-      courseId,
-    } satisfies CreateEnrollmentRequest);
+    page = 0,
+    size = 20,
+  ): Promise<EduveloxResponse<PaginatedData<Enrollment>>> {
+    return this.request<PaginatedData<Enrollment>>(
+      'GET',
+      `/learners/${learnerId}/enrollments?page=${page}&size=${Math.min(Math.max(size, 1), 100)}`,
+    );
   }
 
   // ── Courses API ─────────────────────────────────────────────────────────
 
+  /** GET /courses — list available courses. */
   async listCourses(
-    page = 0,
-    size = 20,
-  ): Promise<EduveloxResponse<ListCoursesResponse>> {
-    return this.request<ListCoursesResponse>(
-      'GET',
-      `/courses?page=${page}&size=${Math.min(Math.max(size, 1), 100)}`,
-    );
+    params?: {
+      category?: string;
+      includeInactive?: boolean;
+      page?: number;
+      size?: number;
+    },
+  ): Promise<EduveloxResponse<PaginatedData<Course>>> {
+    const { category, includeInactive, page = 0, size = 20 } = params || {};
+    const query = new URLSearchParams();
+    query.set('page', String(page));
+    query.set('size', String(Math.min(Math.max(size, 1), 100)));
+    if (category) query.set('category', category);
+    if (includeInactive) query.set('includeInactive', 'true');
+    return this.request<PaginatedData<Course>>('GET', `/courses?${query.toString()}`);
+  }
+
+  /** GET /courses/{courseId} — retrieve one course. */
+  async getCourse(courseId: string): Promise<EduveloxResponse<Course>> {
+    return this.request<Course>('GET', `/courses/${courseId}`);
   }
 
   // ── Certificates API ────────────────────────────────────────────────────
 
-  async getCertificate(certificateId: string): Promise<EduveloxResponse<CertificateResponse>> {
-    return this.request<CertificateResponse>('GET', `/certificates/${certificateId}`);
+  /** GET /certificates/{certificateId} — retrieve and verify a certificate. */
+  async getCertificate(certificateId: string): Promise<EduveloxResponse<Certificate>> {
+    return this.request<Certificate>('GET', `/certificates/${certificateId}`);
   }
 
-  // ── Events API (for replay) ─────────────────────────────────────────────
-
-  async listFailedEvents(
+  /** GET /learners/{learnerId}/certificates — list a learner's certificates. */
+  async listLearnerCertificates(
+    learnerId: string,
     page = 0,
     size = 20,
-  ): Promise<EduveloxResponse<ListEventsResponse>> {
-    return this.request<ListEventsResponse>(
+  ): Promise<EduveloxResponse<PaginatedData<Certificate>>> {
+    return this.request<PaginatedData<Certificate>>(
       'GET',
-      `/events?status=failed&page=${page}&size=${Math.min(Math.max(size, 1), 100)}`,
+      `/learners/${learnerId}/certificates?page=${page}&size=${Math.min(Math.max(size, 1), 100)}`,
     );
   }
 
-  async replayEvent(eventId: string): Promise<EduveloxResponse<unknown>> {
-    return this.request<unknown>('POST', `/events/${eventId}/replay`);
+  // ── Events API (for replay & missed events) ─────────────────────────────
+
+  /** GET /events — list events with optional filters. */
+  async listEvents(
+    params?: {
+      status?: 'pending' | 'delivered' | 'failed';
+      eventType?: string;
+      since?: string;
+      page?: number;
+      size?: number;
+    },
+  ): Promise<EduveloxResponse<PaginatedData<EduveloxEvent>>> {
+    const { status, eventType, since, page = 0, size = 20 } = params || {};
+    const query = new URLSearchParams();
+    query.set('page', String(page));
+    query.set('size', String(Math.min(Math.max(size, 1), 100)));
+    if (status) query.set('status', status);
+    if (eventType) query.set('eventType', eventType);
+    if (since) query.set('since', since);
+    return this.request<PaginatedData<EduveloxEvent>>(
+      'GET',
+      `/events?${query.toString()}`,
+    );
+  }
+
+  /** GET /events/{eventId} — retrieve one event. */
+  async getEvent(eventId: string): Promise<EduveloxResponse<EduveloxEvent>> {
+    return this.request<EduveloxEvent>('GET', `/events/${eventId}`);
+  }
+
+  /** POST /events/{eventId}/replay — send an event to the webhook again, now. */
+  async replayEvent(eventId: string): Promise<EduveloxResponse<EduveloxEvent>> {
+    return this.request<EduveloxEvent>('POST', `/events/${eventId}/replay`);
   }
 
   // ── Maintenance ─────────────────────────────────────────────────────────

@@ -6,7 +6,13 @@ import { EduveloxProvider } from '../providers/eduvelox.provider';
 import { TrainingRepository } from '../repositories/training.repo';
 import { EnrollmentRepository } from '../repositories/enrollment.repo';
 import { EnrollmentStatus } from '../enums/enrollment-status.enum';
-import { EduveloxWebhookPayload, EnrollmentCreatedData } from '../dtos/eduvelox.dto';
+import {
+  EduveloxWebhookPayload,
+  Course,
+  LearnerInput,
+  CreateEnrollmentPayload,
+  EnrollmentCreatedData,
+} from '../dtos/eduvelox.dto';
 
 @Injectable()
 export class EduveloxService implements OnModuleInit {
@@ -26,19 +32,20 @@ export class EduveloxService implements OnModuleInit {
    * Courses are matched by `externalId`.
    */
   async syncCourses(page = 0, size = 20): Promise<{ synced: number; total: number }> {
-    const response = await this.provider.listCourses(page, size);
+    const response = await this.provider.listCourses({ page, size });
 
     if (!response.success || !response.data) {
       this.logger.error(`Failed to list courses: ${JSON.stringify(response.error)}`);
       throw new BadRequestException(response.error?.message || 'Failed to fetch courses from EduVelox');
     }
 
-    const { courses, total } = response.data;
+    const { data: courses, pagination } = response.data;
+    const total = pagination.totalElements;
     let synced = 0;
 
     for (const course of courses) {
-      // Upsert by externalId
-      const existing = await this.trainingRepo.findOne({ externalId: course.id });
+      // Upsert by externalId (EduVelox courseId)
+      const existing = await this.trainingRepo.findOne({ externalId: course.courseId });
       if (existing) {
         // Update metadata and title if changed
         await this.trainingRepo.findOneAndUpdate(
@@ -46,8 +53,20 @@ export class EduveloxService implements OnModuleInit {
           {
             title: course.title,
             description: course.description ?? existing.description,
-            duration: course.duration ?? existing.duration,
-            metadata: { imageUrl: course.imageUrl, ...(existing.metadata || {}) },
+            duration: course.durationMinutes ?? existing.duration,
+            sourceUrl: course.externalEnrollment ? course.courseUrl : existing.sourceUrl,
+            metadata: {
+              ...(course.categories?.length ? { categories: course.categories } : {}),
+              code: course.code,
+              certification: course.certification,
+              validityMonths: course.validityMonths,
+              isActive: course.isActive,
+              status: course.status,
+              priceType: course.priceType,
+              price: course.price,
+              currency: course.currency,
+              ...(existing.metadata || {}),
+            },
           },
         );
       } else {
@@ -56,11 +75,21 @@ export class EduveloxService implements OnModuleInit {
           title: course.title,
           description: course.description,
           sourceType: 'LMS' as any,
-          sourceUrl: null,
-          duration: course.duration,
-          externalId: course.id,
-          metadata: course.imageUrl ? { imageUrl: course.imageUrl } : undefined,
-          isPublished: true,
+          sourceUrl: course.externalEnrollment ? course.courseUrl : null,
+          duration: course.durationMinutes ?? undefined,
+          externalId: course.courseId,
+          metadata: {
+            code: course.code,
+            categories: course.categories,
+            certification: course.certification,
+            validityMonths: course.validityMonths,
+            isActive: course.isActive,
+            status: course.status,
+            priceType: course.priceType,
+            price: course.price,
+            currency: course.currency,
+          },
+          isPublished: course.isActive && course.status === 'PUBLISHED',
           // createdBy is required — use a placeholder system ObjectId or admin
           createdBy: new Types.ObjectId('000000000000000000000000'),
         });
@@ -100,8 +129,12 @@ export class EduveloxService implements OnModuleInit {
       throw new BadRequestException('LMS training has no external course ID');
     }
 
-    // 1. Create learner on EduVelox
-    const learnerRes = await this.provider.createLearner(externalUserId);
+    // 1. Create learner on EduVelox (idempotent — returns existing if already registered)
+    const learnerInput: LearnerInput = {
+      externalUserId,
+      metadata: { platform: 'TRADEEXPERTGRID' },
+    };
+    const learnerRes = await this.provider.createLearner(learnerInput);
     if (!learnerRes.success || !learnerRes.data) {
       this.logger.error(`Failed to create EduVelox learner: ${JSON.stringify(learnerRes.error)}`);
       throw new BadRequestException(
@@ -110,15 +143,20 @@ export class EduveloxService implements OnModuleInit {
     }
     const { learnerId } = learnerRes.data;
 
-    // 2. Create enrollment on EduVelox
-    const enrollmentRes = await this.provider.createEnrollment(learnerId, training.externalId);
+    // 2. Create enrollment on EduVelox (idempotent — returns existing if already enrolled)
+    const enrollmentPayload: CreateEnrollmentPayload = {
+      learnerId,
+      courseId: training.externalId,
+    };
+    const enrollmentRes = await this.provider.createEnrollment(enrollmentPayload);
     if (!enrollmentRes.success || !enrollmentRes.data) {
       this.logger.error(`Failed to create EduVelox enrollment: ${JSON.stringify(enrollmentRes.error)}`);
       throw new BadRequestException(
         enrollmentRes.error?.message || 'Failed to create EduVelox enrollment',
       );
     }
-    const { courseUrl } = enrollmentRes.data;
+    const evxEnrollment = enrollmentRes.data;
+    const courseUrl = evxEnrollment.courseUrl;
 
     // 3. Check for existing local enrollment
     const existing = await this.enrollmentRepo.findOne({
@@ -208,6 +246,7 @@ export class EduveloxService implements OnModuleInit {
 
   private async handleEnrollmentCreated(data: EnrollmentCreatedData): Promise<void> {
     // Update the local enrollment record with the courseUrl if not already set
+    // Match by externalLearnerId (maps to learnerId from EduVelox) or externalUserId
     const enrollment = await this.enrollmentRepo.findOne({
       externalLearnerId: data.learnerId,
     });

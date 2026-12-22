@@ -279,6 +279,7 @@ export class AuthService extends BaseAuthService implements IAuth {
       phoneNumber: userProfile.phoneNumber || '',
       userType: userProfile.userType,
       profileAvatar: userProfile.profileAvatar,
+      email: userProfile.email,
       verified: userProfile.isVerified,
     };
   }

@@ -1,0 +1,35 @@
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { Hazard, HazardSchema } from './models/hazard.model';
+import { RiskAssessment, RiskAssessmentSchema } from './models/risk-assessment.model';
+import { HazardRepository } from './repositories/hazard.repo';
+import { RiskAssessmentRepository } from './repositories/risk-assessment.repo';
+import { HazardService } from './services/hazard.service';
+import { RiskAssessmentService } from './services/risk-assessment.service';
+import { AdminHazardController } from './controllers/admin-hazard.controller';
+import { RiskAssessmentController } from './controllers/risk-assessment.controller';
+import { AdminRiskAssessmentController } from './controllers/admin-risk-assessment.controller';
+import { JobRequest, JobRequestSchema } from '../jobs/models/job-request.model';
+
+@Module({
+    imports: [
+        MongooseModule.forFeature([
+            { name: Hazard.name, schema: HazardSchema },
+            { name: RiskAssessment.name, schema: RiskAssessmentSchema },
+            { name: JobRequest.name, schema: JobRequestSchema },
+        ]),
+    ],
+    providers: [
+        HazardRepository,
+        RiskAssessmentRepository,
+        HazardService,
+        RiskAssessmentService,
+    ],
+    controllers: [
+        AdminHazardController,
+        RiskAssessmentController,
+        AdminRiskAssessmentController,
+    ],
+    exports: [RiskAssessmentService, HazardService],
+})
+export class RiskAssessmentModule {}

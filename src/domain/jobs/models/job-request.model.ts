@@ -92,6 +92,12 @@ export class JobRequest {
   @Prop({ type: Date, default: null })
   satisfactoryPeriodEndsAt?: Date;
 
+  @Prop({ type: Types.ObjectId, ref: 'RiskAssessment', default: null })
+  riskAssessmentId?: Types.ObjectId;
+
+  @Prop({ type: Boolean, default: false })
+  indemnificationVoided?: boolean;
+
   @Prop()
   createdAt?: Date;
 

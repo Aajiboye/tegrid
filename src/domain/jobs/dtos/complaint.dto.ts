@@ -46,15 +46,15 @@ export class CreateComplaintDto {
     example: 'john.doe@example.com',
     description: 'Contact email for follow-up',
   })
-  @IsNotEmpty()
   @IsEmail()
+  @IsOptional()
   contactEmail: string;
 
   @ApiProperty({
     example: '+2348012345678',
     description: 'Contact phone number for follow-up',
   })
-  @IsNotEmpty()
+  @IsOptional()
   @IsString()
   contactPhone: string;
 }

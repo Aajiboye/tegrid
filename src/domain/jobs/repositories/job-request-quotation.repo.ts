@@ -35,7 +35,7 @@ export class JobRequestQuotationRepository {
     return this.model
       .findOne({
         jobRequest: new Types.ObjectId(jobRequestId),
-        reviewStatus: { $nin: ['ADMIN_REJECTED', 'HOMEOWNER_REJECTED'] },
+        reviewStatus: { $ne: 'HOMEOWNER_REJECTED' },
       })
       .lean();
   }

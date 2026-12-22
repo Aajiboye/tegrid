@@ -1,4 +1,5 @@
 import { Module, OnModuleInit, forwardRef } from '@nestjs/common';
+import { RiskAssessmentModule } from '../risk-assessment/risk-assessment.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { JobType, JobTypeSchema } from './models/job-type.model';
 import { JobRequest, JobRequestSchema } from './models/job-request.model';
@@ -70,6 +71,7 @@ import { SettingsModule } from '../settings/settings.module';
         forwardRef(() => MessagingModule),
         NotificationsModule,
         SettingsModule,
+        RiskAssessmentModule,
     ],
     providers: [
         JobTypeRepository,

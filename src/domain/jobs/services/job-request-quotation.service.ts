@@ -219,7 +219,7 @@ export class JobRequestQuotationService {
     const blockingQuotation = await this.quotationRepo.findBlockingSubmissionByJobRequestId(jobRequestId);
     if (blockingQuotation && blockingQuotation.tradePerson?.toString() !== tradePersonId) {
       throw new BadRequestException(
-        'A quotation has already been submitted by another tradesperson for this job. New quotations are allowed only after admin/homeowner rejection.',
+        'A quotation has already been submitted for this job. New quotations are allowed only after homeowner rejection.',
       );
     }
 
@@ -237,6 +237,7 @@ export class JobRequestQuotationService {
       workmanships: dto.workmanships,
       totalAmount,
       currentRevisionNumber: 0,
+      reviewStatus: 'IN_ADMIN_REVIEW',
     });
 
     await this.eventRepo.create({
@@ -253,6 +254,13 @@ export class JobRequestQuotationService {
     });
 
     return this.mapToDto(doc);
+  }
+
+  private async updateJobRequestTradesperson(jobRequestId: string, tradePersonId: string): Promise<void> {
+    const jobRequest = await this.jobRequestRepo.findById(jobRequestId);
+    if (jobRequest && !jobRequest.tradespersonId) {
+      await this.jobRequestRepo.update(jobRequestId, { tradespersonId: new Types.ObjectId(tradePersonId) });
+    }
   }
 
   private mapEvent(event: any) {
@@ -296,8 +304,8 @@ export class JobRequestQuotationService {
       throw new ForbiddenException('Only the tradesperson who submitted this quotation can update it');
     }
 
-    if (doc.reviewStatus !== 'PENDING') {
-      throw new BadRequestException('Only pending quotations can be updated');
+    if (!['PENDING', 'IN_ADMIN_REVIEW'].includes(doc.reviewStatus)) {
+      throw new BadRequestException('Only pending or in-review quotations can be updated');
     }
 
     const payload: any = {};
@@ -348,7 +356,7 @@ export class JobRequestQuotationService {
       tools: dto.tools,
       workmanships: dto.workmanships,
       totalAmount,
-      reviewStatus: 'PENDING',
+      reviewStatus: 'IN_ADMIN_REVIEW',
       currentRevisionNumber: nextRevisionNumber,
       rejectionReason: null,
     });
@@ -375,8 +383,8 @@ export class JobRequestQuotationService {
       throw new ForbiddenException('Only the tradesperson who submitted this quotation can delete it');
     }
 
-    if (doc.reviewStatus !== 'PENDING') {
-      throw new BadRequestException('Only pending quotations can be deleted');
+    if (!['PENDING', 'IN_ADMIN_REVIEW'].includes(doc.reviewStatus)) {
+      throw new BadRequestException('Only pending or in-review quotations can be deleted');
     }
 
     await this.quotationRepo.deleteById(doc._id.toString());
@@ -509,6 +517,8 @@ export class JobRequestQuotationService {
       },
     });
     }
+
+    await this.updateJobRequestTradesperson(jobRequestId, updated.tradePerson.toString());
 
     return this.mapToResponse(updated);
   }
@@ -661,6 +671,7 @@ export class JobRequestQuotationService {
       const verificationCode = this.generateVerificationCode();
       await this.jobRequestRepo.update(payment.jobRequest.toString(), {
         status: JobStatus.QUOTATION_PAID,
+        tradespersonId: quotation.tradePerson,
         verificationCode,
         verificationCodeGeneratedAt: new Date(),
       });

@@ -79,7 +79,7 @@ export class HomeOwnerKycController {
     @ApiBearerAuth()
     @UseGuards(AuthGuard)
     @ApiOperation({ summary: 'Complete Home Owner Identity Verification' })
-    @ApiResponse({ description: 'Identity verified', type: HomeOwnerProfileDto })
+    @ApiResponse({ description: 'Identity verified', type: HomeOwnerIdentityVerificationDto })
     async completeIdentityVerification(@user() user: HomeOwner, @Body() payload: HomeOwnerIdentityVerificationDto) {
         const { identityType, identityData, photoIdUrl } = payload;
         const res = await this.homeOwnerKycService.completeIdentityVerification(user, identityType, identityData, photoIdUrl);

@@ -154,7 +154,6 @@ export class TradePersonAuthService extends BaseAuthService implements IAuth {
     } else {
       user.mainTradeCategory = null;
     }
-
     user = await this.tradePersonUserRepo.save(user);
 
     return {

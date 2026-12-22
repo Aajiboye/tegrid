@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import { JobRequestQuotationRepository } from '../repositories/job-request-quotation.repo';
 import { JobRequestRepository } from '../repositories/job-request.repo';
 import { TradePersonKycRepository } from '../../identity/repositories/trade-person-kyc.repo';
@@ -600,7 +600,7 @@ export class JobRequestQuotationService {
       throw new BadRequestException('Payment has already been completed for this quotation');
     }
 
-    const reference = `TEG-${uuidv4()}`;
+    const reference = `TEG-${randomUUID()}`;
     const amountInMinorUnits = doc.totalAmount || 0;
     const callbackUrl = this.configService.get<string>('payment.callbackUrl');
 
@@ -822,7 +822,7 @@ export class JobRequestQuotationService {
       releaseAmount = payment.amount - alreadyReleased;
     }
 
-    const transferReference = `TEG-RELEASE-${uuidv4()}`;
+    const transferReference = `TEG-RELEASE-${randomUUID()}`;
 
     const transfer = await this.paystackProvider.initiateTransfer(
       'balance',

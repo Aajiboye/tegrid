@@ -1,5 +1,6 @@
 import { IsOptional, IsString, IsUrl } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { JobType } from 'src/domain/jobs/models/job-type.model';
 
 export class ServiceAreaLocationDto {
   @ApiProperty({ example: 'Point', enum: ['Point'] })
@@ -82,6 +83,8 @@ export class TradePersonProfileDto {
 
   @ApiPropertyOptional()
   mainTradeUrl?: string;
+  @ApiPropertyOptional()
+  mainTradeCategory?: JobType;
   @ApiPropertyOptional({ enum: ['PENDING', 'APPROVED', 'REJECTED'] })
   status?: 'PENDING' | 'APPROVED' | 'REJECTED';
   @ApiPropertyOptional({ description: 'Reason for rejection when status is REJECTED' })

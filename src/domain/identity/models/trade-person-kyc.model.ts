@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { TradePerson } from './trade-person-user.model';
 import { BankAccounts } from '../dtos/kyc.dto';
+import { JobType } from 'src/domain/jobs/models/job-type.model';
 
 @Schema({ _id: false })
 export class ServiceArea {
@@ -99,7 +100,7 @@ export class TradePersonKycProfile {
     bankAccounts?: BankAccounts[];
 
     @Prop({ type: String})
-    mainTrade?: string;
+    mainTradeCategory?: JobType;
 
     // workflow fields
     @Prop({ type: String, default: 'PENDING' })

@@ -98,6 +98,15 @@ export class TradePerson {
         usageAnalytics: boolean;
       };
     };
+
+  static isTradePerson(obj: unknown): obj is TradePerson {
+  return (
+    typeof obj === "object" &&
+    obj !== null &&
+    "_id" in obj &&
+    typeof (obj as TradePerson)._id === "object"
+  );
+}
 }
 
 export const TradePersonSchema = SchemaFactory.createForClass(TradePerson);

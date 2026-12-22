@@ -33,9 +33,16 @@ export class Training {
   @Prop({ type: Types.ObjectId, ref: 'Admin', required: true })
   createdBy: Types.ObjectId;
 
+  @Prop({ type: String, default: null })
+  externalId?: string;
+
+  @Prop({ type: Object, default: null })
+  metadata?: Record<string, any>;
+
   @Prop({ type: Date, default: null })
   deletedAt?: Date;
 }
 
 export const TrainingSchema = SchemaFactory.createForClass(Training);
 TrainingSchema.set('timestamps', true);
+TrainingSchema.index({ externalId: 1 }, { sparse: true, unique: true });

@@ -33,6 +33,10 @@ export class TrainingRepository {
     return this.model.findByIdAndUpdate(id, { deletedAt: new Date() }, { new: true }).lean();
   }
 
+  async findOneAndUpdate(query: any, doc: Partial<Training>) {
+    return this.model.findOneAndUpdate(query, doc, { new: true }).lean();
+  }
+
   async findPaged(
     query: any,
     pageOptions: PageOptions,

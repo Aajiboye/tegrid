@@ -20,6 +20,18 @@ export class Enrollment {
 
   @Prop({ type: Date, default: null })
   completedAt?: Date;
+
+  @Prop({ type: String, enum: ['LOCAL', 'LMS'], default: 'LOCAL' })
+  source?: string;
+
+  @Prop({ type: String, default: null })
+  courseUrl?: string;
+
+  @Prop({ type: String, default: null })
+  externalLearnerId?: string;
+
+  @Prop({ type: Date, default: null })
+  lastSyncedAt?: Date;
 }
 
 export const EnrollmentSchema = SchemaFactory.createForClass(Enrollment);

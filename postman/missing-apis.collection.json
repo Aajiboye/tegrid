@@ -1550,6 +1550,87 @@
       "description": "TradePerson-facing learning endpoints. Requires TRADESPERSON auth.",
       "item": [
         {
+          "name": "EduVelox Webhook (LMS Integration)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-webhook-signature",
+                "value": "sha256=<computed_signature>",
+                "type": "text"
+              },
+              {
+                "key": "x-webhook-timestamp",
+                "value": "<unix_timestamp>",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"evt_001\",\n  \"eventType\": \"course.enrollment.created\",\n  \"timestamp\": \"2026-12-22T12:00:00Z\",\n  \"data\": {\n    \"learnerId\": \"lrn_123\",\n    \"courseId\": \"course_456\",\n    \"courseUrl\": \"https://eduvelox.com/course/456/launch?token=abc\",\n    \"enrollmentId\": \"enr_789\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/v1/learning/webhooks/eduvelox",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "learning",
+                "webhooks",
+                "eduvelox"
+              ]
+            },
+            "description": "Webhook endpoint for EduVelox LMS integration. Requires raw body for signature verification. Run the `pre-request` script to compute the correct signature."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Generate valid signature for testing",
+                  "// The secret must match EVX_WEBHOOK_SECRET in .env",
+                  "var secret = 'whsec_Z7HYSzuqgslNneZJZDL8szQTBiCESVCAHnAuouFN';",
+                  "var timestamp = Math.floor(Date.now() / 1000).toString();",
+                  "var rawBody = pm.request.body.toString();",
+                  "var crypto = require('crypto-js');",
+                  "var signature = crypto.HmacSHA256(timestamp + '.' + rawBody, secret).toString(crypto.enc.Hex);",
+                  "pm.request.headers.upsert({ key: 'x-webhook-timestamp', value: timestamp });",
+                  "pm.request.headers.upsert({ key: 'x-webhook-signature', value: 'sha256=' + signature });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Webhook received",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/learning/webhooks/eduvelox"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "body": "{\n  \"received\": true\n}"
+            }
+          ]
+        },
+        {
           "name": "TradePerson: List Published Trainings",
           "request": {
             "method": "GET",

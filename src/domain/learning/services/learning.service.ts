@@ -4,6 +4,7 @@ import { EnrollmentRepository } from '../repositories/enrollment.repo';
 import { Types } from 'mongoose';
 import { EnrollmentStatus } from '../enums/enrollment-status.enum';
 import { SourceType } from '../enums/source-type.enum';
+import { EduveloxService } from './eduvelox.service';
 
 @Injectable()
 export class LearningService {
@@ -12,6 +13,7 @@ export class LearningService {
   constructor(
     private readonly trainingRepo: TrainingRepository,
     private readonly enrollmentRepo: EnrollmentRepository,
+    private readonly eduveloxService: EduveloxService,
   ) {}
 
   async listPublished(query: { sourceType?: string; page?: number; size?: number }) {
@@ -46,8 +48,17 @@ export class LearningService {
       throw new NotFoundException('Training not found');
     }
 
+    // Route LMS enrollments to EduVelox
+    if (training.sourceType === SourceType.LMS) {
+      return this.eduveloxService.enrollInLmsCourse(
+        tradePersonId,
+        trainingId,
+        tradePersonId, // externalUserId = tradePersonId as the external identifier
+      );
+    }
+
     if (training.sourceType !== SourceType.PDF) {
-      throw new BadRequestException('Enrollment is only available for PDF training materials');
+      throw new BadRequestException('Enrollment is only available for PDF and LMS training materials');
     }
 
     // Check if already enrolled

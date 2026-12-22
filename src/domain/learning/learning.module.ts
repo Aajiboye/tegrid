@@ -10,6 +10,7 @@ import { EduveloxProvider } from './providers/eduvelox.provider';
 import { TrainingRepository } from './repositories/training.repo';
 import { EnrollmentRepository } from './repositories/enrollment.repo';
 import { AdminTrainingController } from './controllers/admin-training.controller';
+import { AdminLmsSyncController } from './controllers/admin-lms-sync.controller';
 import { TradepersonLearningController } from './controllers/tradeperson-learning.controller';
 import { EduveloxWebhookController } from './controllers/eduvelox-webhook.controller';
 
@@ -31,6 +32,7 @@ import { EduveloxWebhookController } from './controllers/eduvelox-webhook.contro
   ],
   controllers: [
     AdminTrainingController,
+    AdminLmsSyncController,
     TradepersonLearningController,
     EduveloxWebhookController,
   ],

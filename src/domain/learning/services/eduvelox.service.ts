@@ -1,5 +1,6 @@
-import { Injectable, Logger, BadRequestException, ConflictException } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, BadRequestException, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { Types } from 'mongoose';
 import { EduveloxProvider } from '../providers/eduvelox.provider';
 import { TrainingRepository } from '../repositories/training.repo';
@@ -8,7 +9,7 @@ import { EnrollmentStatus } from '../enums/enrollment-status.enum';
 import { EduveloxWebhookPayload, EnrollmentCreatedData } from '../dtos/eduvelox.dto';
 
 @Injectable()
-export class EduveloxService {
+export class EduveloxService implements OnModuleInit {
   private readonly logger = new Logger(EduveloxService.name);
 
   constructor(
@@ -291,5 +292,47 @@ export class EduveloxService {
     this.logger.log(
       `Certificate ${eventType.replace('certificate.', '')} for learner ${data.learnerId} (cert: ${data.certificateId})`,
     );
+  }
+
+  // ── Scheduled sync ────────────────────────────────────────────────────
+
+  /**
+   * Runs every 6 hours to sync courses from EduVelox.
+   * Iterates through pages to get all courses.
+   */
+  @Cron(CronExpression.EVERY_6_HOURS)
+  async syncCoursesJob(): Promise<void> {
+    this.logger.log('Starting scheduled EduVelox course sync');
+    let page = 0;
+    let totalSynced = 0;
+    let totalAvailable = 0;
+
+    try {
+      do {
+        const result = await this.syncCourses(page, 100);
+        totalSynced += result.synced;
+        totalAvailable = result.total;
+        page++;
+      } while (totalSynced < totalAvailable);
+
+      // Evict stale dedup entries
+      this.provider.evictStaleDedupEntries();
+
+      this.logger.log(`Scheduled sync complete: ${totalSynced}/${totalAvailable} courses synced`);
+    } catch (err) {
+      this.logger.error(`Scheduled sync failed at page ${page}:`, (err as Error).message);
+    }
+  }
+
+  /** Called once at module init to sync on startup. */
+  async onModuleInit(): Promise<void> {
+    if (this.config.get<string>('eduvelox.baseUrl')) {
+      this.logger.log('EduVelox configured — running initial course sync');
+      await this.syncCoursesJob().catch((err) =>
+        this.logger.error('Initial sync failed:', (err as Error).message),
+      );
+    } else {
+      this.logger.log('EduVelox not configured — skipping initial sync');
+    }
   }
 }

@@ -370,7 +370,7 @@ export class LmsRegistrationService {
    * Enroll a learner in matching courses only (assumes learner already exists).
    */
   async enrollInMatchingCoursesOnly(tradePersonId: string): Promise<LmsRegistration> {
-    const tradePerson = await this.tradePersonUserRepo.findById(tradePersonId);
+    const tradePerson = await this.tradePersonUserRepo.findOne({ _id: new Types.ObjectId(tradePersonId) });
     if (!tradePerson) {
       throw new NotFoundException('TradePerson not found');
     }
@@ -390,11 +390,8 @@ export class LmsRegistrationService {
 
     const learnerId = registration.learnerId;
 
-    // Find matching courses based on trade category
     const mainTradeCategory = tradePerson.mainTradeCategory as any;
-    // Primary: use the TEG categorySlug (e.g. "TEG-001") to match against EduVelox category slug
     const jobTypeSlug = mainTradeCategory?.categorySlug?.toLowerCase() || '';
-    // Fallback: use the job title
     const jobTypeTitle = mainTradeCategory?.title?.toLowerCase() || '';
 
     const courseFilter: any = {

@@ -367,7 +367,7 @@ export class EduveloxService implements OnModuleInit {
 
       this.logger.log(`Scheduled sync complete: ${totalSynced}/${totalAvailable} courses synced`);
     } catch (err) {
-      this.logger.error(`Scheduled sync failed at page ${page}:`, (err as Error).message);
+      this.logger.error(`Scheduled sync failed at page ${page}:`, err.message);
     }
   }
 

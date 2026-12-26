@@ -8,6 +8,9 @@
     "start": "node -r module-alias/register dist/main.js",
     "start:dev": "ts-node-dev --respawn --transpile-only --require tsconfig-paths/register src/main.ts",
     "start:debug": "nest start --debug --watch",
+    "migrate:trade-categories:dry": "ts-node -r tsconfig-paths/register scripts/migrate-trade-categories.ts",
+    "migrate:trade-categories": "ts-node -r tsconfig-paths/register scripts/migrate-trade-categories.ts --apply",
+    "migrate:trade-categories:delete-legacy": "ts-node -r tsconfig-paths/register scripts/migrate-trade-categories.ts --apply --delete-legacy",
     "lint": "eslint '{src,test}/**/*.ts' --fix",
     "test": "jest",
     "test:watch": "jest --watch"

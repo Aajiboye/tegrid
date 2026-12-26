@@ -74,7 +74,7 @@ export class AuthService extends BaseAuthService implements IAuth {
     } else {
       query = { phoneNumber: this.phoneUtil.normalizePhone(identifier) };
     }
-    const user = await this.userRepo.findOne(query);
+  const user = await this.userRepo.findOne(query, { includePassword: true });
     if (!user) throw new UnauthorizedException('Invalid Credentials');
 
     // prevent login if user is soft-deleted
@@ -119,7 +119,7 @@ export class AuthService extends BaseAuthService implements IAuth {
       query = { phoneNumber: this.phoneUtil.normalizePhone(identifier) };
     }
 
-    let user = await this.userRepo.findOne(query);
+  let user = await this.userRepo.findOne(query, { includePassword: true });
     
     if (!user) throw new NotFoundException(`User with specified ${identifier.includes('@') ? 'email' : 'phone number'} not found`);
     
@@ -214,7 +214,7 @@ export class AuthService extends BaseAuthService implements IAuth {
     const email = this.emailUtil.normalizeEmail(_resetPasswordPayload.email);
     const user = await this.userRepo.findOne({
       email,
-    });
+    }, { includePassword: true });
     if (!user) throw new UnauthorizedException('Invalid Credentials');
 
     const token = await this.tokenRepo.findOne({

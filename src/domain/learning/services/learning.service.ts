@@ -2,6 +2,7 @@ import { Injectable, Logger, BadRequestException, NotFoundException } from '@nes
 import { TrainingRepository } from '../repositories/training.repo';
 import { EnrollmentRepository } from '../repositories/enrollment.repo';
 import { Types } from 'mongoose';
+import { TradePersonUserRepository } from 'src/domain/identity/repositories/trade-person-user.repo';
 import { EnrollmentStatus } from '../enums/enrollment-status.enum';
 import { SourceType } from '../enums/source-type.enum';
 import { EduveloxService } from './eduvelox.service';
@@ -13,6 +14,7 @@ export class LearningService {
   constructor(
     private readonly trainingRepo: TrainingRepository,
     private readonly enrollmentRepo: EnrollmentRepository,
+    private readonly tradePersonUserRepo: TradePersonUserRepository,
     private readonly eduveloxService: EduveloxService,
   ) {}
 
@@ -50,10 +52,14 @@ export class LearningService {
 
     // Route LMS enrollments to EduVelox
     if (training.sourceType === SourceType.LMS) {
+      const tradePerson = await this.tradePersonUserRepo.findById(tradePersonId);
+      if (!tradePerson) {
+        throw new NotFoundException('TradePerson not found');
+      }
       return this.eduveloxService.enrollInLmsCourse(
         tradePersonId,
         trainingId,
-        tradePersonId, // externalUserId = tradePersonId as the external identifier
+        tradePerson.externalId || tradePersonId,
       );
     }
 

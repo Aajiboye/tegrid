@@ -246,7 +246,7 @@ export class EduveloxProvider {
     query.set('size', String(Math.min(Math.max(size, 1), 100)));
     if (category) query.set('category', category);
     if (includeInactive) query.set('includeInactive', 'true');
-    return this.request<Course[]>('GET', `/courses?${query.toString()}`);
+    return this.request<PaginatedData<Course>>('GET', `/courses?${query.toString()}`);
   }
 
   /** GET /courses/{courseId} — retrieve one course. */

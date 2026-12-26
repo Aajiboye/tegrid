@@ -79,6 +79,9 @@ export class TradePersonProfileCoreData {
     updatedAt?: string;
 
     @ApiPropertyOptional()
+    averageRating?: number;
+
+    @ApiPropertyOptional()
     reviews?: number;
 
     @ApiPropertyOptional()
@@ -218,6 +221,21 @@ export class TradePersonListingItemDto {
 
     @ApiPropertyOptional()
     serviceDescription?: string;
+
+    @ApiPropertyOptional()
+    averageRating?: number;
+
+    @ApiPropertyOptional()
+    totalReviews?: number;
+
+    @ApiPropertyOptional()
+    jobsCompleted?: number;
+
+    @ApiPropertyOptional()
+    successRate?: number;
+
+    @ApiPropertyOptional()
+    distance?: number;
 
     @ApiProperty()
     kycStatus: string;

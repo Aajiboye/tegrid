@@ -18,6 +18,10 @@ import { ITradePersonKyc } from '../interfaces/ITradePersonKyc';
 import { TradePerson } from '../models/trade-person-user.model';
 import { TradePersonKycRepository } from '../repositories/trade-person-kyc.repo';
 import { TradePersonKycProfile } from '../models/trade-person-kyc.model';
+import { TradePersonProfileRepository } from '../repositories/trade-person-profile.repo';
+import { TradePersonProfile } from '../models/trade-person-profile.model';
+import { ReviewRepository } from '../../jobs/repositories/review.repo';
+import { JobRequestRepository } from '../../jobs/repositories/job-request.repo';
 import { WalletService } from 'src/domain/wallet/services/wallet.service';
 import { AccountDto } from 'src/domain/wallet/dtos/wallet.dto';
 
@@ -29,6 +33,9 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
         @Inject(IDENTITY_VERIFIER) private readonly identityVerifier: IIdentityVerifier,
         private readonly auditService: AuditService,
         private readonly walletService: WalletService,
+        private readonly tradePersonProfileRepo: TradePersonProfileRepository,
+        private readonly reviewRepo: ReviewRepository,
+        private readonly jobRequestRepo: JobRequestRepository,
         tokenRepo: TokenRepository,
         otpUtil: OTPUtilService,
         configService: ConfigService,
@@ -283,37 +290,174 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
         return this.mapProfileToDto(saved);
     }
 
-    async listApprovedTradePersons(): Promise<any[]> {
-        const approvedProfiles = await this.tradePersonKycRepo.findApprovedProfiles();
-        return approvedProfiles
-            .filter((profile: any) => {
-                const user = profile.user;
-                // Filter out users who have disabled public profile
-                if (user?.settings?.privacy?.publicProfile === false) {
-                    return false;
-                }
-                return true;
-            })
-            .map((profile: any) => {
-            const user = profile.user;
+    async listApprovedTradePersons(params?: {
+        lat?: number;
+        lng?: number;
+        radiusKm?: number;
+        categorySlug?: string;
+    }): Promise<any[]> {
+        let approvedProfiles: TradePersonKycProfile[];
+
+        // Geo-location filtering
+        if (params?.lat != null && params?.lng != null && params?.radiusKm != null) {
+            approvedProfiles = await this.tradePersonKycRepo.findNearLocationWithUser(
+                [params.lng, params.lat],
+                params.radiusKm * 1000,
+            );
+        } else {
+            approvedProfiles = await this.tradePersonKycRepo.findApprovedProfiles();
+        }
+
+        // Pre-populate mainTradeCategory on user if not already populated
+        const results: any[] = [];
+
+        for (const kycProfile of approvedProfiles) {
+            const user: any = kycProfile.user;
+
+            // Filter out users who have disabled public profile
+            if (user?.settings?.privacy?.publicProfile === false) {
+                continue;
+            }
+
             const mainTrade = user?.mainTradeCategory;
-            return {
+
+            // Filter by categorySlug if provided
+            if (params?.categorySlug && mainTrade) {
+                const slug = typeof mainTrade === 'object' ? mainTrade.categorySlug : null;
+                if (!slug || slug !== params.categorySlug) {
+                    continue;
+                }
+            }
+
+            // Fetch trade person profile for stats
+            const profile = await this.tradePersonProfileRepo.findByUserId(user._id.toString());
+
+            // Calculate distance if geo params provided
+            let distance: number | undefined;
+            if (params?.lat != null && params?.lng != null && kycProfile.location?.coordinates) {
+                distance = this.calculateDistance(
+                    params.lat, params.lng,
+                    kycProfile.location.coordinates[1], kycProfile.location.coordinates[0],
+                );
+            }
+
+            results.push({
                 _id: user?._id?.toString(),
-                firstName: profile.firstName || '',
-                lastName: profile.lastName || '',
+                firstName: kycProfile.firstName || '',
+                lastName: kycProfile.lastName || '',
                 userName: user?.userName || '',
                 phoneNumber: user?.phoneNumber || '',
-                profileAvatar: user?.profileAvatar || '',
+                profileAvatar: user?.profileAvatar || profile?.profileAvatar || '',
                 userType: user?.userType,
                 mainTradeCategory: mainTrade?._id ? {
                     _id: mainTrade._id.toString(),
                     name: mainTrade.title || mainTrade.name || '',
                     categorySlug: mainTrade.categorySlug,
                 } : mainTrade?.toString?.() || null,
-                yearsOfExperience: profile.yearsOfExperience,
-                serviceDescription: profile.serviceDescription,
-                kycStatus: profile.status,
-            };
-        });
+                yearsOfExperience: profile?.yearsOfExperience || (kycProfile as any).yearsOfExperience || 0,
+                serviceDescription: profile?.serviceDescription || '',
+                averageRating: profile?.averageRating ?? 0,
+                totalReviews: profile?.totalReviews ?? 0,
+                jobsCompleted: profile?.jobsCompleted ?? 0,
+                successRate: profile?.successRate ?? 0,
+                distance,
+                kycStatus: kycProfile.status,
+            });
+        }
+
+        // Sort by distance if geo params provided
+        if (params?.lat != null && params?.lng != null) {
+            results.sort((a, b) => {
+                if (a.distance == null && b.distance == null) return 0;
+                if (a.distance == null) return 1;
+                if (b.distance == null) return -1;
+                return a.distance - b.distance;
+            });
+        }
+
+        return results;
+    }
+
+    async getTradePersonFullProfile(tradePersonId: string): Promise<any> {
+        const kycProfile = await this.tradePersonKycRepo.findOne({ user: new mongoose.Types.ObjectId(tradePersonId) });
+        if (!kycProfile) {
+            throw new BadRequestException('Trade person not found');
+        }
+        if (kycProfile.status !== 'APPROVED') {
+            throw new BadRequestException('Trade person profile is not yet approved');
+        }
+
+        // Check public profile setting
+        // We need to fetch the user separately since population may not include settings
+        const TradePersonUserModel = mongoose.model('TradePerson');
+        const user = await TradePersonUserModel.findById(tradePersonId).populate('mainTradeCategory').lean() as any;
+        if (!user) {
+            throw new BadRequestException('Trade person user not found');
+        }
+        if (user?.settings?.privacy?.publicProfile === false) {
+            throw new BadRequestException('This trade person has disabled their public profile');
+        }
+
+        const profile = await this.tradePersonProfileRepo.findByUserId(tradePersonId);
+
+        const reviews = await this.reviewRepo.findByTradePersonId(tradePersonId);
+        const averageRating = await this.reviewRepo.getAverageRating(tradePersonId);
+
+        const mainTrade = user?.mainTradeCategory;
+
+        return {
+            _id: user._id?.toString(),
+            firstName: kycProfile.firstName || '',
+            lastName: kycProfile.lastName || '',
+            userName: user.userName || '',
+            phoneNumber: user.phoneNumber || '',
+            profileAvatar: user.profileAvatar || profile?.profileAvatar || '',
+            userType: user.userType,
+            mainTradeCategory: mainTrade?._id ? {
+                _id: mainTrade._id.toString(),
+                name: mainTrade.title || mainTrade.name || '',
+                categorySlug: mainTrade.categorySlug,
+            } : mainTrade?.toString?.() || null,
+            businessName: profile?.businessName || '',
+            serviceDescription: profile?.serviceDescription || '',
+            yearsOfExperience: profile?.yearsOfExperience || 0,
+            skills: profile?.skills || [],
+            schedule: profile?.schedule || [],
+            portfolio: (profile?.portfolio || []).map((p: any) => ({
+                projectTitle: p.projectTitle,
+                projectDescription: p.projectDescription,
+                images: p.images || [],
+            })),
+            averageRating: profile?.averageRating ?? averageRating ?? 0,
+            totalReviews: profile?.totalReviews ?? reviews.length,
+            jobsCompleted: profile?.jobsCompleted ?? 0,
+            successRate: profile?.successRate ?? 0,
+            reviews: reviews.map((r: any) => ({
+                _id: r._id.toString(),
+                rating: r.rating,
+                comment: r.comment,
+                createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : undefined,
+            })),
+            kycStatus: kycProfile.status,
+        };
+    }
+
+    /**
+     * Calculate distance between two coordinates in km using the Haversine formula.
+     */
+    private calculateDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
+        const R = 6371; // Earth's radius in km
+        const dLat = this.toRad(lat2 - lat1);
+        const dLng = this.toRad(lng2 - lng1);
+        const a =
+            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(this.toRad(lat1)) * Math.cos(this.toRad(lat2)) *
+            Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return Math.round(R * c * 100) / 100; // Round to 2 decimal places
+    }
+
+    private toRad(deg: number): number {
+        return deg * (Math.PI / 180);
     }
 }

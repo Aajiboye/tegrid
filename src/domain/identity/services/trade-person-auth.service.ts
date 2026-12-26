@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { IAuth } from '../interfaces/IAuth';
 import {
   LoginPayload,
@@ -157,6 +158,11 @@ export class TradePersonAuthService extends BaseAuthService implements IAuth {
 
     user = await this.tradePersonUserRepo.save(user);
 
+    // Fire asynchronous LMS registration with EduVelox
+    this.eventEmitter.emit('lms.tradeperson.registered', {
+      tradePersonId: user._id.toString(),
+    });
+
     return {
       userName: user.userName,
       email: user.email,
@@ -268,6 +274,7 @@ export class TradePersonAuthService extends BaseAuthService implements IAuth {
     if (!token) throw new BadRequestException("OTP expired or doesn't exist");
 
   const tradePerson = new TradePerson();
+  tradePerson.externalId = randomUUID();
   tradePerson.isVerified = true;
   if(emailNormalized) tradePerson.email = emailNormalized;
   if(phoneNormalized) tradePerson.phoneNumber = phoneNormalized;

@@ -8,6 +8,9 @@ import { JobType } from 'src/domain/jobs/models/job-type.model';
 export class TradePerson {
   _id?: Types.ObjectId;
 
+  @Prop({ type: String, unique: true, sparse: true })
+  externalId?: string;
+
 
     @Prop({
       trim: true,

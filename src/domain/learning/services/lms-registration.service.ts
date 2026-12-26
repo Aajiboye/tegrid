@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
 import { TradePerson } from 'src/domain/identity/models/trade-person-user.model';
 import { TradePersonUserRepository } from 'src/domain/identity/repositories/trade-person-user.repo';
@@ -19,6 +20,7 @@ import { PageOptions, PaginatedResponse } from 'src/shared/dtos/pagination';
 @Injectable()
 export class LmsRegistrationService {
   private readonly logger = new Logger(LmsRegistrationService.name);
+  private readonly isDevMode: boolean;
 
   constructor(
     private readonly tradePersonUserRepo: TradePersonUserRepository,
@@ -26,7 +28,10 @@ export class LmsRegistrationService {
     private readonly eduveloxProvider: EduveloxProvider,
     private readonly eduveloxService: EduveloxService,
     private readonly trainingRepo: TrainingRepository,
-  ) {}
+    private readonly configService: ConfigService,
+  ) {
+    this.isDevMode = this.configService.get<string>('appEnv') === 'development';
+  }
 
   /**
    * Full pipeline: register a tradeperson as a learner on EduVelox,
@@ -111,8 +116,11 @@ export class LmsRegistrationService {
       }
 
       // ── Step 2: Find published LMS courses matching trade category ────────
-      const jobTypeName =
-        (tradePerson.mainTradeCategory as any)?.title?.toLowerCase() || '';
+      const mainTradeCategory = tradePerson.mainTradeCategory as any;
+      // Primary: use the TEG categorySlug (e.g. "TEG-001") to match against EduVelox category slug
+      const jobTypeSlug = mainTradeCategory?.categorySlug?.toLowerCase() || '';
+      // Fallback: use the job title
+      const jobTypeTitle = mainTradeCategory?.title?.toLowerCase() || '';
 
       const courseFilter: any = {
         sourceType: 'LMS',
@@ -124,24 +132,38 @@ export class LmsRegistrationService {
       const allAvailableCourses = await this.trainingRepo.findAll(courseFilter);
 
       // Filter courses that match the tradeperson's main trade category
-      const matchingCourses = jobTypeName
+      // Priority: 1) externalId against category slug, 2) title against category name/slug
+      // In dev/demo mode, assign the demo course to every tradeperson
+      const matchingCourses = (jobTypeSlug || jobTypeTitle)
         ? allAvailableCourses.filter((course) => {
+            // Dev/demo: always include the demo course for every tradeperson
+            if (this.isDevMode && /demo/i.test(course.title || '')) {
+              return true;
+            }
+
             const meta = course.metadata || {};
-            const categories = meta.categories || [];
-            // Match by category name, slug, or the metadata code
-            return categories.some(
-              (cat: any) =>
-                typeof cat === 'string'
-                  ? cat.toLowerCase() === jobTypeName
-                  : cat.name?.toLowerCase() === jobTypeName ||
-                    cat.slug?.toLowerCase() === jobTypeName,
-            );
+            const categories: any[] = meta.categories || [];
+            return categories.some((cat: any) => {
+              if (typeof cat === 'string') {
+                // Fallback: match title against plain category string
+                return cat.toLowerCase() === jobTypeTitle;
+              }
+              // Primary: match categorySlug (TEG-xxx) against category slug
+              if (jobTypeSlug && cat.slug?.toLowerCase() === jobTypeSlug) {
+                return true;
+              }
+              // Fallback: match title against category name or slug
+              return (
+                cat.name?.toLowerCase() === jobTypeTitle ||
+                cat.slug?.toLowerCase() === jobTypeTitle
+              );
+            });
           })
         : [];
 
       if (matchingCourses.length === 0) {
         this.logger.log(
-          `No matching LMS courses for TradePerson ${tradePersonId} (category: ${jobTypeName || 'none'})`,
+          `No matching LMS courses for TradePerson ${tradePersonId} (categorySlug: ${jobTypeSlug || 'none'}, title: ${jobTypeTitle || 'none'})`,
         );
         registration = await this.lmsRegistrationRepo.findOneAndUpdate(
           { _id: registration._id },
@@ -369,8 +391,11 @@ export class LmsRegistrationService {
     const learnerId = registration.learnerId;
 
     // Find matching courses based on trade category
-    const jobTypeName =
-      (tradePerson.mainTradeCategory as any)?.title?.toLowerCase() || '';
+    const mainTradeCategory = tradePerson.mainTradeCategory as any;
+    // Primary: use the TEG categorySlug (e.g. "TEG-001") to match against EduVelox category slug
+    const jobTypeSlug = mainTradeCategory?.categorySlug?.toLowerCase() || '';
+    // Fallback: use the job title
+    const jobTypeTitle = mainTradeCategory?.title?.toLowerCase() || '';
 
     const courseFilter: any = {
       sourceType: 'LMS',
@@ -381,22 +406,34 @@ export class LmsRegistrationService {
 
     const allAvailableCourses = await this.trainingRepo.findAll(courseFilter);
 
-    const matchingCourses = jobTypeName
+    // Priority: 1) categorySlug against category slug, 2) title against category name/slug
+    // In dev/demo mode, assign the demo course to every tradeperson
+    const matchingCourses = (jobTypeSlug || jobTypeTitle)
       ? allAvailableCourses.filter((course) => {
+          // Dev/demo: always include the demo course for every tradeperson
+          if (this.isDevMode && /demo/i.test(course.title || '')) {
+            return true;
+          }
+
           const meta = course.metadata || {};
-          const categories = meta.categories || [];
-          return categories.some(
-            (cat: any) =>
-              typeof cat === 'string'
-                ? cat.toLowerCase() === jobTypeName
-                : cat.name?.toLowerCase() === jobTypeName ||
-                  cat.slug?.toLowerCase() === jobTypeName,
-          );
+          const categories: any[] = meta.categories || [];
+          return categories.some((cat: any) => {
+            if (typeof cat === 'string') {
+              return cat.toLowerCase() === jobTypeTitle;
+            }
+            if (jobTypeSlug && cat.slug?.toLowerCase() === jobTypeSlug) {
+              return true;
+            }
+            return (
+              cat.name?.toLowerCase() === jobTypeTitle ||
+              cat.slug?.toLowerCase() === jobTypeTitle
+            );
+          });
         })
       : [];
 
     if (matchingCourses.length === 0) {
-      this.logger.log(`No matching courses for TradePerson ${tradePersonId}`);
+      this.logger.log(`No matching courses for TradePerson ${tradePersonId} (categorySlug: ${jobTypeSlug || 'none'})`);
       registration = await this.lmsRegistrationRepo.findOneAndUpdate(
         { _id: registration._id },
         { status: LmsRegistrationStatus.ENROLLED, lastAttemptAt: new Date() },

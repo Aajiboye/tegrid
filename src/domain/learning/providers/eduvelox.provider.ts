@@ -5,7 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import * as crypto from 'crypto';
 import {
   EduveloxResponse,
-  PaginatedData,
+  EduveloxListResponse,
+  EduveloxErrorResponse,
   Course,
   LearnerInput,
   Learner,
@@ -13,6 +14,7 @@ import {
   Enrollment,
   Certificate,
   EduveloxEvent,
+  PaginatedData,
 } from '../dtos/eduvelox.dto';
 
 /**
@@ -71,25 +73,25 @@ export class EduveloxProvider {
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     path: string,
     data?: unknown,
-  ): Promise<EduveloxResponse<T>> {
+  ): Promise<T | EduveloxErrorResponse> {
     const url = `${this.baseUrl}${path}`;
     this.logger.debug(`${method} ${url}`);
 
     const observable = (() => {
       switch (method) {
         case 'GET':
-          return this.http.get<EduveloxResponse<T>>(url, { headers: this.headers });
+          return this.http.get<T>(url, { headers: this.headers });
         case 'POST':
-          return this.http.post<EduveloxResponse<T>>(url, data, { headers: this.headers });
+          return this.http.post<T>(url, data, { headers: this.headers });
         case 'PATCH':
-          return this.http.patch<EduveloxResponse<T>>(url, data, { headers: this.headers });
+          return this.http.patch<T>(url, data, { headers: this.headers });
         case 'DELETE':
-          return this.http.delete<EduveloxResponse<T>>(url, { headers: this.headers });
+          return this.http.delete<T>(url, { headers: this.headers });
       }
     })();
 
     const { data: response } = await firstValueFrom(observable);
-    return response;
+    return response as T | EduveloxErrorResponse;
   }
 
   // ── Webhook signature verification ──────────────────────────────────────
@@ -176,7 +178,7 @@ export class EduveloxProvider {
     externalUserId?: string,
     page = 0,
     size = 20,
-  ): Promise<EduveloxResponse<PaginatedData<Learner>>> {
+  ): Promise<EduveloxListResponse<Learner>> {
     const params = `?page=${page}&size=${Math.min(Math.max(size, 1), 100)}${
       externalUserId ? `&externalUserId=${encodeURIComponent(externalUserId)}` : ''
     }`;
@@ -220,7 +222,7 @@ export class EduveloxProvider {
     learnerId: string,
     page = 0,
     size = 20,
-  ): Promise<EduveloxResponse<PaginatedData<Enrollment>>> {
+  ): Promise<EduveloxListResponse<Enrollment>> {
     return this.request<PaginatedData<Enrollment>>(
       'GET',
       `/learners/${learnerId}/enrollments?page=${page}&size=${Math.min(Math.max(size, 1), 100)}`,
@@ -237,7 +239,7 @@ export class EduveloxProvider {
       page?: number;
       size?: number;
     },
-  ): Promise<EduveloxResponse<Course[]>> {
+  ): Promise<EduveloxListResponse<Course>> {
     const { category, includeInactive, page = 0, size = 20 } = params || {};
     const query = new URLSearchParams();
     query.set('page', String(page));
@@ -264,7 +266,7 @@ export class EduveloxProvider {
     learnerId: string,
     page = 0,
     size = 20,
-  ): Promise<EduveloxResponse<PaginatedData<Certificate>>> {
+  ): Promise<EduveloxListResponse<Certificate>> {
     return this.request<PaginatedData<Certificate>>(
       'GET',
       `/learners/${learnerId}/certificates?page=${page}&size=${Math.min(Math.max(size, 1), 100)}`,
@@ -282,7 +284,7 @@ export class EduveloxProvider {
       page?: number;
       size?: number;
     },
-  ): Promise<EduveloxResponse<PaginatedData<EduveloxEvent>>> {
+  ): Promise<EduveloxListResponse<EduveloxEvent>> {
     const { status, eventType, since, page = 0, size = 20 } = params || {};
     const query = new URLSearchParams();
     query.set('page', String(page));

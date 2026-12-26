@@ -312,6 +312,7 @@ export class LmsRegistrationService {
       };
 
       const learnerRes = await this.eduveloxProvider.createLearner(learnerInput);
+      console.log('Learner registration response:', learnerRes);
       if (!learnerRes.success || !learnerRes.data) {
         throw new Error(learnerRes.error?.message || 'Failed to create EduVelox learner');
       }

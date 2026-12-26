@@ -28,13 +28,7 @@ async function main() {
 
   // Try to find the correct collection name
   const collections = await db.listCollections().toArray();
-  const tradePersonCollectionName = collections
-    .map((c) => c.name)
-    .find(
-      (name) =>
-        name.toLowerCase().includes('trade') && name.toLowerCase().includes('person'),
-    );
-
+  const tradePersonCollectionName = 'tradepersonprofiles'
   if (!tradePersonCollectionName) {
     console.error('Could not find a TradePerson collection in the database');
     console.log(
@@ -59,7 +53,7 @@ async function main() {
 
   let totalUpdated = 0;
   const batchSize = 100;
-  let batch: mongoose.AnyObject[] = [];
+  let batch: any[] = [];
 
   for await (const doc of cursor) {
     batch.push(doc);
@@ -82,8 +76,8 @@ async function main() {
 }
 
 async function processBatch(
-  collection: mongoose.Collection,
-  docs: mongoose.AnyObject[],
+  collection: any,
+  docs: any[],
 ) {
   const bulkOps = docs.map((doc) => ({
     updateOne: {

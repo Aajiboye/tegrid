@@ -23,6 +23,7 @@ import { TradePersonProfile } from '../models/trade-person-profile.model';
 import { ReviewRepository } from '../../jobs/repositories/review.repo';
 import { JobRequestRepository } from '../../jobs/repositories/job-request.repo';
 import { WalletService } from 'src/domain/wallet/services/wallet.service';
+import { TradePersonUserRepository } from '../repositories/trade-person-user.repo';
 
 @Injectable()
 export class TradePersonKycService extends BaseAuthService implements ITradePersonKyc {
@@ -35,6 +36,7 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
         private readonly tradePersonProfileRepo: TradePersonProfileRepository,
         private readonly reviewRepo: ReviewRepository,
         private readonly jobRequestRepo: JobRequestRepository,
+        private readonly tradePersonUserRepo: TradePersonUserRepository,
         tokenRepo: TokenRepository,
         otpUtil: OTPUtilService,
         configService: ConfigService,
@@ -387,10 +389,7 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
             throw new BadRequestException('Trade person profile is not yet approved');
         }
 
-        // Check public profile setting
-        // We need to fetch the user separately since population may not include settings
-        const TradePersonUserModel = mongoose.model('TradePerson');
-        const user = await TradePersonUserModel.findById(tradePersonId).populate('mainTradeCategory').lean() as any;
+        const user = await this.tradePersonUserRepo.findOne({ _id: tradePersonId });
         if (!user) {
             throw new BadRequestException('Trade person user not found');
         }
@@ -404,7 +403,6 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
         const averageRating = await this.reviewRepo.getAverageRating(tradePersonId);
 
         const mainTrade = user?.mainTradeCategory;
-
         return {
             _id: user._id?.toString(),
             firstName: kycProfile.firstName || '',

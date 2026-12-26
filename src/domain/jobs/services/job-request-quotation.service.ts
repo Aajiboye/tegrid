@@ -691,7 +691,7 @@ export class JobRequestQuotationService {
         userType: UserType.TRADESPERSON,
         type: 'QUOTE_PAID',
         title: 'Payment received',
-        message: `The homeowner has paid for quote ${quotation.quoteId}. You can now start the job.`,
+        message: `The homeowner has paid for quote ${quotation.quoteId}. You can now start the job. Your verification code is: ${verificationCode}. Present it to the homeowner when you arrive.`,
         data: {
           quotationId: quotation._id.toString(),
           jobRequestId: payment.jobRequest.toString(),

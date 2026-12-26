@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "start": "node -r module-alias/register dist/main.js",
+  "start": "node -r module-alias/register dist/src/main.js",
     "start:dev": "ts-node-dev --respawn --transpile-only --require tsconfig-paths/register src/main.ts",
     "start:debug": "nest start --debug --watch",
     "migrate:trade-categories:dry": "ts-node -r tsconfig-paths/register scripts/migrate-trade-categories.ts",

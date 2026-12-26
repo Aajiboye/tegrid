@@ -59,6 +59,9 @@ import { JobRequest, JobRequestSchema } from '../jobs/models/job-request.model';
 import { JobRequestQuotation, JobRequestQuotationSchema } from '../jobs/models/job-request-quotation.model';
 import { JobRequestQuotationEvent, JobRequestQuotationEventSchema } from '../jobs/models/job-request-quotation-event.model';
 import { Payment, PaymentSchema } from '../jobs/models/payment.model';
+import { Review, ReviewSchema } from '../jobs/models/review.model';
+import { ReviewRepository } from '../jobs/repositories/review.repo';
+import { JobRequestRepository } from '../jobs/repositories/job-request.repo';
 import { RentalReservation, RentalReservationSchema } from '../store/models/rental-reservation.model';
 import { StorePayment, StorePaymentSchema } from '../store/models/store-payment.model';
 
@@ -81,6 +84,7 @@ import { StorePayment, StorePaymentSchema } from '../store/models/store-payment.
       { name: JobRequestQuotation.name, schema: JobRequestQuotationSchema },
       { name: JobRequestQuotationEvent.name, schema: JobRequestQuotationEventSchema },
       { name: Payment.name, schema: PaymentSchema },
+      { name: Review.name, schema: ReviewSchema },
       { name: RentalReservation.name, schema: RentalReservationSchema },
       { name: StorePayment.name, schema: StorePaymentSchema },
 
@@ -120,6 +124,8 @@ import { StorePayment, StorePaymentSchema } from '../store/models/store-payment.
     TradePersonProfileRepository,
     TradePersonProfileService,
     CompetencyTestRepository,
+    ReviewRepository,
+    JobRequestRepository,
     AdminDashboardService,
     {
       provide: IDENTITY_VERIFIER,

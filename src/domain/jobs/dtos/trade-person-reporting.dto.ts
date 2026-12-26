@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
 
 export enum TransactionDateFilter {
   ALL = 'ALL',
@@ -24,6 +24,16 @@ export class TradePersonTransactionHistoryQueryDto {
   @IsEnum(TransactionDateFilter)
   @ApiPropertyOptional({ enum: TransactionDateFilter, default: TransactionDateFilter.ALL })
   dateFilter?: TransactionDateFilter;
+
+  @IsOptional()
+  @IsDateString()
+  @ApiPropertyOptional({ description: 'Custom start date (ISO 8601). Overrides dateFilter when set together with endDate.' })
+  startDate?: string;
+
+  @IsOptional()
+  @IsDateString()
+  @ApiPropertyOptional({ description: 'Custom end date (ISO 8601). Overrides dateFilter when set together with startDate.' })
+  endDate?: string;
 
   @IsOptional()
   @IsEnum(TransactionTypeFilter)

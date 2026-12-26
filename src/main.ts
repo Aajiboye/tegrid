@@ -8,6 +8,11 @@ if (__filename.endsWith('.js')) {
   require('module-alias/register');
 }
 
+if (typeof (globalThis as any).crypto === 'undefined') {
+  const { webcrypto } = require('node:crypto');
+  (globalThis as any).crypto = webcrypto;
+}
+
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';

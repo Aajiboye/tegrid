@@ -8,7 +8,12 @@ import { LmsRegistrationRepository } from '../repositories/lms-registration.repo
 import { TrainingRepository } from '../repositories/training.repo';
 import { LmsRegistration, LmsEnrollmentEntry } from '../models/lms-registration.model';
 import { LmsRegistrationStatus } from '../enums/lms-registration-status.enum';
-import { LearnerInput } from '../dtos/eduvelox.dto';
+import {
+  LearnerInput,
+  Learner,
+  EduveloxResponse,
+  isEduveloxError,
+} from '../dtos/eduvelox.dto';
 import { PageOptions, PaginatedResponse } from 'src/shared/dtos/pagination';
 
 @Injectable()
@@ -78,13 +83,13 @@ export class LmsRegistrationService {
           sendWelcomeEmail: false,
         };
 
-        const learnerRes = await this.eduveloxProvider.createLearner(learnerInput);
-        if (!learnerRes.success || !learnerRes.data) {
+        const learnerRes: EduveloxResponse<Learner> = await this.eduveloxProvider.createLearner(learnerInput);
+        if (isEduveloxError(learnerRes)) {
           throw new Error(
             learnerRes.error?.message || 'Failed to create EduVelox learner',
           );
         }
-        learnerId = learnerRes.data.learnerId;
+        learnerId = (learnerRes as Learner).learnerId;
         this.logger.log(`Learner created on EduVelox: ${learnerId} for TradePerson ${tradePersonId}`);
 
         // Update registration with learnerId
@@ -311,12 +316,12 @@ export class LmsRegistrationService {
         sendWelcomeEmail: false,
       };
 
-      const learnerRes = await this.eduveloxProvider.createLearner(learnerInput);
-      if (!learnerRes.success || !learnerRes.data) {
+      const learnerRes: EduveloxResponse<Learner> = await this.eduveloxProvider.createLearner(learnerInput);
+      if (isEduveloxError(learnerRes)) {
         throw new Error(learnerRes.error?.message || 'Failed to create EduVelox learner');
       }
 
-      const learnerId = learnerRes.data.learnerId;
+      const learnerId = (learnerRes as Learner).learnerId;
 
       registration = await this.lmsRegistrationRepo.findOneAndUpdate(
         { _id: registration._id },

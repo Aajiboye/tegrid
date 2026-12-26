@@ -8,11 +8,32 @@ export interface EduveloxError {
   details?: Record<string, any>;
 }
 
-/** Wrapper for every EduVelox API response. */
-export interface EduveloxResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: EduveloxError;
+/**
+ * Per the OpenAPI spec:
+ *  - Single-entity responses return the entity bare (e.g. GET /courses/{courseId} → Course).
+ *  - Paginated-list responses return { data: T[], pagination: Pagination }.
+ *  - Error responses return { success: false, error: { code, message } }.
+ *
+ * Use the appropriate response type per endpoint:
+ *  - EntityEndpoint → EduveloxResponse<Entity>
+ *  - ListEndpoint   → EduveloxListResponse<Entity>
+ */
+
+/** Response shape for a single-entity endpoint (bare entity or error). */
+export type EduveloxResponse<T> = T | EduveloxErrorResponse;
+
+/** Response shape for a paginated-list endpoint ({data[], pagination} or error). */
+export type EduveloxListResponse<T> = PaginatedData<T> | EduveloxErrorResponse;
+
+/** Shape of an error response from EduVelox. */
+export interface EduveloxErrorResponse {
+  success: false;
+  error: EduveloxError;
+}
+
+/** Type guard: true if the response is an error. */
+export function isEduveloxError<T>(res: EduveloxResponse<T> | EduveloxListResponse<T>): res is EduveloxErrorResponse {
+  return (res as any)?.success === false;
 }
 
 // ── Pagination ────────────────────────────────────────────────────────────

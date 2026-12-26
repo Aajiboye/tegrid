@@ -8,10 +8,16 @@ import { EnrollmentRepository } from '../repositories/enrollment.repo';
 import { EnrollmentStatus } from '../enums/enrollment-status.enum';
 import {
   EduveloxWebhookPayload,
+  EduveloxResponse,
+  EduveloxListResponse,
   Course,
+  Learner,
+  Enrollment,
   LearnerInput,
   CreateEnrollmentPayload,
   EnrollmentCreatedData,
+  PaginatedData,
+  isEduveloxError,
 } from '../dtos/eduvelox.dto';
 
 @Injectable()
@@ -32,14 +38,14 @@ export class EduveloxService implements OnModuleInit {
    * Courses are matched by `externalId`.
    */
   async syncCourses(page = 0, size = 20): Promise<{ synced: number; total: number }> {
-    const response = await this.provider.listCourses({ page, size });
+    const response: EduveloxListResponse<Course> = await this.provider.listCourses({ page, size });
 
-    if (!response.success || !response.data) {
+    if (isEduveloxError(response)) {
       this.logger.error(`Failed to list courses: ${JSON.stringify(response.error)}`);
       throw new BadRequestException(response.error?.message || 'Failed to fetch courses from EduVelox');
     }
 
-    const { data: courses, pagination } = response.data;
+    const { data: courses, pagination } = response as PaginatedData<Course>;
     const total = pagination.totalElements;
     let synced = 0;
 
@@ -134,28 +140,30 @@ export class EduveloxService implements OnModuleInit {
       externalUserId,
       metadata: { platform: 'TRADEEXPERTGRID' },
     };
-    const learnerRes = await this.provider.createLearner(learnerInput);
-    if (!learnerRes.success || !learnerRes.data) {
+    const learnerRes: EduveloxResponse<Learner> =
+      await this.provider.createLearner(learnerInput);
+    if (isEduveloxError(learnerRes)) {
       this.logger.error(`Failed to create EduVelox learner: ${JSON.stringify(learnerRes.error)}`);
       throw new BadRequestException(
         learnerRes.error?.message || 'Failed to create EduVelox learner',
       );
     }
-    const { learnerId } = learnerRes.data;
+    const { learnerId } = learnerRes as Learner;
 
     // 2. Create enrollment on EduVelox (idempotent — returns existing if already enrolled)
     const enrollmentPayload: CreateEnrollmentPayload = {
       learnerId,
       courseId: training.externalId,
     };
-    const enrollmentRes = await this.provider.createEnrollment(enrollmentPayload);
-    if (!enrollmentRes.success || !enrollmentRes.data) {
+    const enrollmentRes: EduveloxResponse<Enrollment> =
+      await this.provider.createEnrollment(enrollmentPayload);
+    if (isEduveloxError(enrollmentRes)) {
       this.logger.error(`Failed to create EduVelox enrollment: ${JSON.stringify(enrollmentRes.error)}`);
       throw new BadRequestException(
         enrollmentRes.error?.message || 'Failed to create EduVelox enrollment',
       );
     }
-    const evxEnrollment = enrollmentRes.data;
+    const evxEnrollment = enrollmentRes as Enrollment;
     const courseUrl = evxEnrollment.courseUrl;
 
     // 3. Check for existing local enrollment

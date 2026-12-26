@@ -16,10 +16,14 @@ import { CreatePostDto } from '../dtos/create-post.dto';
 import { CreateCommentDto } from '../dtos/create-comment.dto';
 import { PostQueryDto } from '../dtos/post-query.dto';
 import { adaptResponse } from 'src/shared/adapters/response.adapter';
+import { RequireUserType } from 'src/decorators/require-user-type.decorator';
+import { UserTypeGuard } from 'src/guards/user-type.guard';
+import { UserType } from 'src/domain/identity/enums/user-types.enum';
 
 @ApiTags('Community')
 @ApiBearerAuth()
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, UserTypeGuard)
+@RequireUserType(UserType.TRADESPERSON)
 @Controller('v1/community')
 export class CommunityController {
   constructor(private readonly communityService: CommunityService) {}

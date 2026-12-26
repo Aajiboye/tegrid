@@ -28,11 +28,6 @@ export class CommunityService {
   ) {}
 
   async createPost(user: any, dto: CreatePostDto) {
-    // Only Home Owners can create posts
-    if (user.userType !== UserType.HomeOwner) {
-      throw new ForbiddenException('Only Trade Residents can create posts');
-    }
-
     const post = await this.postRepository.create({
       author: new Types.ObjectId(user._id),
       title: dto.title,
@@ -60,10 +55,28 @@ export class CommunityService {
           from: 'homeowners',
           localField: 'author',
           foreignField: '_id',
-          as: 'authorInfo',
+          as: 'homeOwnerInfo',
         },
       },
-      { $unwind: { path: '$authorInfo', preserveNullAndEmptyArrays: true } },
+      {
+        $lookup: {
+          from: 'tradepeople',
+          localField: 'author',
+          foreignField: '_id',
+          as: 'tradePersonInfo',
+        },
+      },
+      {
+        $addFields: {
+          authorInfo: {
+            $cond: {
+              if: { $gt: [{ $size: '$homeOwnerInfo' }, 0] },
+              then: { $arrayElemAt: ['$homeOwnerInfo', 0] },
+              else: { $arrayElemAt: ['$tradePersonInfo', 0] },
+            },
+          },
+        },
+      },
       {
         $project: {
           _id: 1,
@@ -111,10 +124,28 @@ export class CommunityService {
           from: 'homeowners',
           localField: 'author',
           foreignField: '_id',
-          as: 'authorInfo',
+          as: 'homeOwnerInfo',
         },
       },
-      { $unwind: { path: '$authorInfo', preserveNullAndEmptyArrays: true } },
+      {
+        $lookup: {
+          from: 'tradepeople',
+          localField: 'author',
+          foreignField: '_id',
+          as: 'tradePersonInfo',
+        },
+      },
+      {
+        $addFields: {
+          authorInfo: {
+            $cond: {
+              if: { $gt: [{ $size: '$homeOwnerInfo' }, 0] },
+              then: { $arrayElemAt: ['$homeOwnerInfo', 0] },
+              else: { $arrayElemAt: ['$tradePersonInfo', 0] },
+            },
+          },
+        },
+      },
       {
         $project: {
           _id: 1,
@@ -153,7 +184,7 @@ export class CommunityService {
       },
       {
         $lookup: {
-          from: 'tradepersons',
+          from: 'tradepeople',
           localField: 'author',
           foreignField: '_id',
           as: 'tradePersonInfo',
@@ -241,7 +272,8 @@ export class CommunityService {
 
     await this.postRepository.incrementCommentCount(postId);
 
-    return comment.toObject();
+    const populatedComment = await this.getCommentWithAuthor(comment._id as Types.ObjectId);
+    return populatedComment || comment.toObject();
   }
 
   async deleteComment(user: any, postId: string, commentId: string) {
@@ -262,5 +294,53 @@ export class CommunityService {
     await this.postRepository.decrementCommentCount(postId);
 
     return { deleted: true };
+  }
+
+  private async getCommentWithAuthor(commentId: Types.ObjectId) {
+    const comments = await this.commentModel.aggregate([
+      { $match: { _id: new Types.ObjectId(commentId), deletedAt: null } },
+      {
+        $lookup: {
+          from: 'homeowners',
+          localField: 'author',
+          foreignField: '_id',
+          as: 'homeOwnerInfo',
+        },
+      },
+      {
+        $lookup: {
+          from: 'tradepeople',
+          localField: 'author',
+          foreignField: '_id',
+          as: 'tradePersonInfo',
+        },
+      },
+      {
+        $addFields: {
+          authorInfo: {
+            $cond: {
+              if: { $gt: [{ $size: '$homeOwnerInfo' }, 0] },
+              then: { $arrayElemAt: ['$homeOwnerInfo', 0] },
+              else: { $arrayElemAt: ['$tradePersonInfo', 0] },
+            },
+          },
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          post: 1,
+          content: 1,
+          authorType: 1,
+          createdAt: 1,
+          updatedAt: 1,
+          'author._id': '$authorInfo._id',
+          'author.userName': '$authorInfo.userName',
+          'author.profileAvatar': '$authorInfo.profileAvatar',
+        },
+      },
+    ]);
+
+    return comments[0] || null;
   }
 }

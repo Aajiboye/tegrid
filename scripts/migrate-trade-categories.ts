@@ -27,7 +27,7 @@ type Mapping = {
   reason?: string;
 };
 
-const MONGO_URI = process.env.MONGO_URI || process.env.DATABASE_URL || 'mongodb+srv://abrahamajiboye106_db_user:dXkYsrDhr68v8wWq@teg-dev.rykcrso.mongodb.net/?appName=teg-dev';
+const MONGO_URI = process.env.MONGO_URI || process.env.DATABASE_URL;
 
 if (!MONGO_URI) {
   console.error('MONGO_URI or DATABASE_URL environment variable is required');

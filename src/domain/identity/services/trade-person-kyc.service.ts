@@ -23,7 +23,6 @@ import { TradePersonProfile } from '../models/trade-person-profile.model';
 import { ReviewRepository } from '../../jobs/repositories/review.repo';
 import { JobRequestRepository } from '../../jobs/repositories/job-request.repo';
 import { WalletService } from 'src/domain/wallet/services/wallet.service';
-import { AccountDto } from 'src/domain/wallet/dtos/wallet.dto';
 
 @Injectable()
 export class TradePersonKycService extends BaseAuthService implements ITradePersonKyc {
@@ -63,6 +62,7 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
             policeCharacterReportUrl: profile.policeCharacterReportUrl,
             bankAccounts: profile.bankAccounts || [],
             mainTradeUrl: profile.mainTrade,
+            mainTradeCategory: profile.mainTradeCategory,
             status: profile.status,
             reasonForRejection: profile.status === 'REJECTED' ? profile.rejectionReason : null,
         };
@@ -91,7 +91,7 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
             identityCompleted: identityItemsList.every(item => !!profile[item]),
             healthAndSafetyComplianceCompleted: healthAndSafetyComplianceItemsList.every(item => !!profile[item]),
             policeCharacterReportCompleted: policeCharacterReportItemsList.every(item => !!profile[item]),
-            bankDetailsCompleted: bankDetailsItemsList.every(item => !!profile[item]),
+            bankDetailsCompleted: bankDetailsItemsList.every(item => !!profile[item] && Array.isArray(profile[item]) && profile[item].length > 0),
             mainTradeCompleted: mainTradeItemsList.every(item => !!profile[item]),
         }
     }

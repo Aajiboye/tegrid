@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import { CartRepository } from '../repositories/cart.repo';
 import { CartItemRepository } from '../repositories/cart-item.repo';
 import { OrderRepository } from '../repositories/order.repo';
@@ -131,7 +131,7 @@ export class CheckoutService {
       }),
     );
 
-    const reference = `STR-${uuidv4()}`;
+    const reference = `STR-${randomUUID()}`;
     const amountInMinorUnits = totalAmount;
     const apiUrl = this.configService.get<string>('api.apiUrl') || 'http://localhost:8080';
     const callbackUrl = `${apiUrl}/v1/store/payments/paystack/callback`;

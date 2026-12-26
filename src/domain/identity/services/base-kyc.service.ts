@@ -62,6 +62,8 @@ export class BaseKycService extends BaseAuthService implements IBaseKyc {
         profilePayload.pinHash = await this.passwordUtil.hashPassword(profileData.pin);
 
         const kycRepo = this.getKycRepoForUser(user);
+        profilePayload.mainTradeCategory = TradePerson.isTradePerson(userData) ? userData.mainTradeCategory : undefined;
+
         const saved = await kycRepo.updateWithUpsert({ user: new mongoose.Types.ObjectId(user._id) }, profilePayload);
 
         const s: any = saved as any;

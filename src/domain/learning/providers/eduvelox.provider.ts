@@ -237,14 +237,14 @@ export class EduveloxProvider {
       page?: number;
       size?: number;
     },
-  ): Promise<EduveloxResponse<PaginatedData<Course>>> {
+  ): Promise<EduveloxResponse<Course[]>> {
     const { category, includeInactive, page = 0, size = 20 } = params || {};
     const query = new URLSearchParams();
     query.set('page', String(page));
     query.set('size', String(Math.min(Math.max(size, 1), 100)));
     if (category) query.set('category', category);
     if (includeInactive) query.set('includeInactive', 'true');
-    return this.request<PaginatedData<Course>>('GET', `/courses?${query.toString()}`);
+    return this.request<Course[]>('GET', `/courses?${query.toString()}`);
   }
 
   /** GET /courses/{courseId} — retrieve one course. */

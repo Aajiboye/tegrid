@@ -13,6 +13,7 @@ export interface EduveloxResponse<T = unknown> {
   success: boolean;
   data?: T;
   error?: EduveloxError;
+  pagination?: Pagination;
 }
 
 // ── Pagination ────────────────────────────────────────────────────────────

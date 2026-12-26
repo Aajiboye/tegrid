@@ -34,12 +34,11 @@ export class EduveloxService implements OnModuleInit {
   async syncCourses(page = 0, size = 20): Promise<{ synced: number; total: number }> {
     const response = await this.provider.listCourses({ page, size });
 
-    if (!response.success || !response.data) {
+    if (response.error) {
       this.logger.error(`Failed to list courses: ${JSON.stringify(response.error)}`);
       throw new BadRequestException(response.error?.message || 'Failed to fetch courses from EduVelox');
     }
-
-    const { data: courses, pagination } = response.data;
+    const { data: courses, pagination } = response;
     const total = pagination.totalElements;
     let synced = 0;
 
@@ -359,7 +358,7 @@ export class EduveloxService implements OnModuleInit {
 
       this.logger.log(`Scheduled sync complete: ${totalSynced}/${totalAvailable} courses synced`);
     } catch (err) {
-      this.logger.error(`Scheduled sync failed at page ${page}:`, (err as Error).message);
+      this.logger.error(`Scheduled sync failed at page ${page}:`, err.message);
     }
   }
 

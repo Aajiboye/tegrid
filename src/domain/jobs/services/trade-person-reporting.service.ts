@@ -23,23 +23,40 @@ export class TradePersonReportingService {
     private readonly quotationRepo: JobRequestQuotationRepository,
   ) {}
 
-  private resolveDateRange(filter?: TransactionDateFilter): Date | null {
-    if (!filter || filter === TransactionDateFilter.ALL) return null;
+  private resolveDateRange(query: TradePersonTransactionHistoryQueryDto): { fromDate: Date | null; toDate: Date | null } {
+    // Custom date range takes precedence
+    if (query.startDate && query.endDate) {
+      return {
+        fromDate: new Date(query.startDate),
+        toDate: new Date(query.endDate),
+      };
+    }
+
+    const filter = query.dateFilter;
+    if (!filter || filter === TransactionDateFilter.ALL) return { fromDate: null, toDate: null };
     const days = filter === TransactionDateFilter.LAST_30_DAYS ? 30 : filter === TransactionDateFilter.LAST_60_DAYS ? 60 : 90;
-    const date = new Date();
-    date.setDate(date.getDate() - days);
-    return date;
+    const fromDate = new Date();
+    fromDate.setDate(fromDate.getDate() - days);
+    return { fromDate, toDate: null };
   }
 
   private async getTransactions(tradePersonId: string, query: TradePersonTransactionHistoryQueryDto): Promise<TradePersonTransactionItemDto[]> {
-    const fromDate = this.resolveDateRange(query.dateFilter);
+    const { fromDate, toDate } = this.resolveDateRange(query);
     const type = query.type || TransactionTypeFilter.ALL;
 
     const paymentQuery: any = { tradePerson: new Types.ObjectId(tradePersonId) };
     const releaseQuery: any = { tradePerson: new Types.ObjectId(tradePersonId) };
-    if (fromDate) {
-      paymentQuery.createdAt = { $gte: fromDate };
-      releaseQuery.createdAt = { $gte: fromDate };
+    if (fromDate || toDate) {
+      paymentQuery.createdAt = {};
+      releaseQuery.createdAt = {};
+      if (fromDate) {
+        paymentQuery.createdAt.$gte = fromDate;
+        releaseQuery.createdAt.$gte = fromDate;
+      }
+      if (toDate) {
+        paymentQuery.createdAt.$lte = toDate;
+        releaseQuery.createdAt.$lte = toDate;
+      }
     }
 
     const payments = type === TransactionTypeFilter.RELEASE ? [] : await (this.paymentRepo as any).model.find(paymentQuery).lean();

@@ -31,6 +31,7 @@ import { CreateReviewDto, ReviewResponseDto } from '../dtos/review.dto';
 import { JobStatus } from '../models/job-request.model';
 import { ReleaseRepository } from '../repositories/release.repo';
 import { ReviewRepository } from '../repositories/review.repo';
+import { TradePersonProfileRepository } from '../../identity/repositories/trade-person-profile.repo';
 import { NotificationService } from '../../notifications/services/notification.service';
 import { UserType } from '../../identity/enums/user-types.enum';
 import { SettingsCheckerService } from 'src/domain/settings/services/settings-checker.service';
@@ -48,6 +49,7 @@ export class JobRequestQuotationService {
     private readonly paymentRepo: PaymentRepository,
     private readonly releaseRepo: ReleaseRepository,
     private readonly reviewRepo: ReviewRepository,
+    private readonly tradePersonProfileRepo: TradePersonProfileRepository,
     private readonly paystackProvider: PaystackWalletProvider,
     private readonly messagingService: MessagingService,
     private readonly notificationService: NotificationService,
@@ -1009,6 +1011,9 @@ export class JobRequestQuotationService {
         performedBy: new Types.ObjectId(homeOwnerId),
         metadata: { satisfactoryPeriodEndsAt },
       });
+
+      // Update profile aggregate stats reactively
+      await this.updateProfileStats(quotation.tradePerson.toString());
     }
 
     return {
@@ -1130,6 +1135,9 @@ export class JobRequestQuotationService {
         },
       });
     }
+
+    // Update profile aggregate stats reactively
+    await this.updateProfileStats(quotation.tradePerson.toString());
 
     return this.mapReviewToDto(review);
   }
@@ -1302,5 +1310,39 @@ export class JobRequestQuotationService {
     }
 
     return contracts;
+  }
+
+  /**
+   * Recalculate and persist aggregate profile stats from reviews and completed jobs.
+   */
+  private async updateProfileStats(tradePersonId: string): Promise<void> {
+    try {
+      const averageRating = await this.reviewRepo.getAverageRating(tradePersonId);
+      const reviews = await this.reviewRepo.findByTradePersonId(tradePersonId);
+      const totalReviews = reviews.length;
+
+      // Count completed jobs assigned to this trade person
+      const completedJobs = await this.jobRequestRepo.find({
+        tradespersonId: new Types.ObjectId(tradePersonId),
+        status: JobStatus.COMPLETED,
+      });
+      const jobsCompleted = completedJobs.length;
+
+      // Calculate success rate: jobs with rating >= 3 / total reviewed jobs
+      const successfulReviews = reviews.filter((r) => r.rating >= 3).length;
+      const successRate = totalReviews > 0 ? Math.round((successfulReviews / totalReviews) * 100) : 0;
+
+      await this.tradePersonProfileRepo.updateWithUpsert(
+        { user: new Types.ObjectId(tradePersonId) },
+        {
+          averageRating,
+          totalReviews,
+          jobsCompleted,
+          successRate,
+        },
+      );
+    } catch (error) {
+      this.logger.error(`Failed to update profile stats for trade person ${tradePersonId}: ${error.message}`);
+    }
   }
 }

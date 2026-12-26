@@ -39,6 +39,18 @@ export class TradePersonProfile {
         endTime: string;
     }];
 
+    @Prop({ default: 0 })
+    averageRating: number;
+
+    @Prop({ default: 0 })
+    totalReviews: number;
+
+    @Prop({ default: 0 })
+    jobsCompleted: number;
+
+    @Prop({ default: 0 })
+    successRate: number;
+
     @Prop([{
         projectTitle: { type: String },
         projectDescription: { type: String },

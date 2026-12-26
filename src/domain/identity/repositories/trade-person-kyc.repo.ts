@@ -45,7 +45,7 @@ export class TradePersonKycRepository {
 
   async findApprovedProfiles(): Promise<TradePersonKycProfile[]> {
     return this.model.find({ status: 'APPROVED' })
-      .populate('user')
+      .populate({ path: 'user', populate: { path: 'mainTradeCategory' } })
       .lean();
   }
 
@@ -67,7 +67,7 @@ export class TradePersonKycRepository {
           },
         },
       })
-      .populate('user')
+      .populate({ path: 'user', populate: { path: 'mainTradeCategory' } })
       .lean();
   }
 }

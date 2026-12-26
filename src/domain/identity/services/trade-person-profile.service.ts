@@ -146,9 +146,10 @@ export class TradePersonProfileService implements ITradePersonProfile {
       })),
       createdAt: profile.createdAt ? new Date(profile.createdAt).toISOString() : undefined,
       updatedAt: profile.updatedAt ? new Date(profile.updatedAt).toISOString() : undefined,
-      reviews: 0,
-      jobsCompleted: 0,
-      successRate: 0,
+      averageRating: profile.averageRating ?? 0,
+      reviews: profile.totalReviews ?? 0,
+      jobsCompleted: profile.jobsCompleted ?? 0,
+      successRate: profile.successRate ?? 0,
     };
   }
 

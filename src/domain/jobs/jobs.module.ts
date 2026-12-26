@@ -36,6 +36,8 @@ import { UserModule } from '../identity/user.module';
 import { TradePersonKycService } from '../identity/services/trade-person-kyc.service';
 import { TradePersonKycRepository } from '../identity/repositories/trade-person-kyc.repo';
 import { TradePersonKycProfile, TradePersonKycProfileSchema } from '../identity/models/trade-person-kyc.model';
+import { TradePersonProfileRepository } from '../identity/repositories/trade-person-profile.repo';
+import { TradePersonProfile, TradePersonProfileSchema } from '../identity/models/trade-person-profile.model';
 import { AuditModule } from 'src/shared/audit.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { MessagingModule } from '../messaging/messaging.module';
@@ -62,6 +64,7 @@ import { SettingsModule } from '../settings/settings.module';
             { name: Payment.name, schema: PaymentSchema },
             { name: Release.name, schema: ReleaseSchema },
             { name: Review.name, schema: ReviewSchema },
+            { name: TradePersonProfile.name, schema: TradePersonProfileSchema },
             { name: Complaint.name, schema: ComplaintSchema },
         ]),
         SharedModule,
@@ -85,6 +88,7 @@ import { SettingsModule } from '../settings/settings.module';
         PaymentRepository,
         ReleaseRepository,
         ReviewRepository,
+        TradePersonProfileRepository,
         ComplaintRepository,
         ComplaintService,
         JobRequestQuotationService,

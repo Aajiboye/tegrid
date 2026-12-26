@@ -10,22 +10,33 @@ export class HomeOwnerRepository {
     private readonly model: Model<HomeOwner>,
   ) {}
 
-  async findById(id: string, options?: { includeDeleted?: boolean }): Promise<HomeOwner > {
+  async findById(
+    id: string,
+    options?: { includeDeleted?: boolean; includePassword?: boolean },
+  ): Promise<HomeOwner> {
     // exclude soft-deleted users by default unless caller asks to include them
     const includeDeleted = !!options && options.includeDeleted === true;
     const query: any = { _id: id };
     if (!includeDeleted) query.deletedAt = null;
-    return this.model.findOne(query);
+    let dbQuery = this.model.findOne(query);
+    if (options?.includePassword) {
+      dbQuery = dbQuery.select('+password');
+    }
+    return dbQuery;
   }
 
-  async findOne(query: any): Promise<HomeOwner> {
+  async findOne(query: any, options?: { includePassword?: boolean }): Promise<HomeOwner> {
     // If caller provided a query that explicitly includes deletedAt or asks
     // for deleted records (by setting __includeDeleted === true), respect it.
     const includeDeleted = !!query && query.__includeDeleted === true;
     if (query && query.__includeDeleted !== undefined) delete query.__includeDeleted;
     const finalQuery = { ...(query || {}) } as any;
     if (!includeDeleted && finalQuery.deletedAt === undefined) finalQuery.deletedAt = null;
-    return this.model.findOne(finalQuery);
+    let dbQuery = this.model.findOne(finalQuery);
+    if (options?.includePassword) {
+      dbQuery = dbQuery.select('+password');
+    }
+    return dbQuery;
   }
 
   async update(query: any, payload: any): Promise<HomeOwner> {

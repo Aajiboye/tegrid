@@ -183,6 +183,9 @@ export class TradePersonMainTradeCategoryDto {
 
     @ApiProperty()
     name: string;
+
+    @ApiProperty({ required: false })
+    categorySlug?: string;
 }
 
 export class TradePersonListingItemDto {

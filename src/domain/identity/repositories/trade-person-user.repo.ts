@@ -10,12 +10,20 @@ export class TradePersonUserRepository {
     private readonly model: Model<TradePerson>,
   ) {}
 
-  async findById(id: string): Promise<TradePerson> {
-    return this.model.findById(id);
+  async findById(id: string, options?: { includePassword?: boolean }): Promise<TradePerson> {
+    let dbQuery = this.model.findById(id);
+    if (options?.includePassword) {
+      dbQuery = dbQuery.select('+password');
+    }
+    return dbQuery;
   }
 
-  async findOne(query: any): Promise<TradePerson> {
-    return this.model.findOne(query).populate('mainTradeCategory');
+  async findOne(query: any, options?: { includePassword?: boolean }): Promise<TradePerson> {
+    let dbQuery = this.model.findOne(query).populate('mainTradeCategory');
+    if (options?.includePassword) {
+      dbQuery = dbQuery.select('+password');
+    }
+    return dbQuery;
   }
 
   async updateWithUpsert(query: any, payload: any): Promise<TradePerson> {

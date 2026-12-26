@@ -8,6 +8,9 @@ import { JobType } from 'src/domain/jobs/models/job-type.model';
 export class TradePerson {
   _id?: Types.ObjectId;
 
+  @Prop({ type: String, unique: true, sparse: true })
+  externalId?: string;
+
 
     @Prop({
       trim: true,
@@ -35,7 +38,7 @@ export class TradePerson {
     @Prop({ type: String, enum: UserType, default: UserType.TradesPerson })
     userType: UserType;
   
-    @Prop()
+  @Prop({ select: false })
     password: string;
   
     accessToken?: string;
@@ -111,3 +114,18 @@ export class TradePerson {
 
 export const TradePersonSchema = SchemaFactory.createForClass(TradePerson);
 TradePersonSchema.set('timestamps', true);
+
+const sanitizeSensitiveTradePersonFields = (_: any, ret: any) => {
+  if (!ret) return ret;
+  delete ret.password;
+  delete ret.passwordHash;
+  return ret;
+};
+
+TradePersonSchema.set('toJSON', {
+  transform: sanitizeSensitiveTradePersonFields,
+});
+
+TradePersonSchema.set('toObject', {
+  transform: sanitizeSensitiveTradePersonFields,
+});

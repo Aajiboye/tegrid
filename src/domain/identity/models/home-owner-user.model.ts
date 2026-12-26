@@ -33,7 +33,7 @@ export class HomeOwner {
   @Prop({ type: String, enum: UserType, default: UserType.HomeOwner })
   userType: UserType;
 
-  @Prop()
+  @Prop({ select: false })
   password: string;
 
   accessToken?: string;
@@ -91,6 +91,21 @@ export class HomeOwner {
 export const HomeOwnerSchema = SchemaFactory.createForClass(HomeOwner);
 
 HomeOwnerSchema.set('timestamps', true);
+
+const sanitizeSensitiveUserFields = (_: any, ret: any) => {
+  if (!ret) return ret;
+  delete ret.password;
+  delete ret.passwordHash;
+  return ret;
+};
+
+HomeOwnerSchema.set('toJSON', {
+  transform: sanitizeSensitiveUserFields,
+});
+
+HomeOwnerSchema.set('toObject', {
+  transform: sanitizeSensitiveUserFields,
+});
 
 // Create partial unique indexes so that documents with null/empty emails or phoneNumbers
 // do not violate uniqueness. The index only applies when the field is a non-empty string.

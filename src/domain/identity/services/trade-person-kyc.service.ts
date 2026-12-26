@@ -307,7 +307,8 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
                 userType: user?.userType,
                 mainTradeCategory: mainTrade?._id ? {
                     _id: mainTrade._id.toString(),
-                    name: mainTrade.name,
+                    name: mainTrade.title || mainTrade.name || '',
+                    categorySlug: mainTrade.categorySlug,
                 } : mainTrade?.toString?.() || null,
                 yearsOfExperience: profile.yearsOfExperience,
                 serviceDescription: profile.serviceDescription,

@@ -1,16 +1,19 @@
 import { BadRequestException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 import { HomeOwnerRepository } from '../repositories/user.repo';
+import { TradePersonUserRepository } from '../repositories/trade-person-user.repo';
 import { TokenService } from '../../../shared/services/token.service';
 import { ConfigService } from '@nestjs/config';
 import { Role } from '../enums/roles.enum';
+import { UserType } from '../enums/user-types.enum';
 
 @Injectable()
 export class FirebaseAuthService implements OnModuleInit {
   private readonly logger = new Logger(FirebaseAuthService.name);
 
   constructor(
-    private readonly userRepo: HomeOwnerRepository,
+    private readonly homeOwnerRepo: HomeOwnerRepository,
+    private readonly tradePersonRepo: TradePersonUserRepository,
     private readonly tokenService: TokenService,
     private readonly config: ConfigService
   ) {
@@ -43,7 +46,7 @@ export class FirebaseAuthService implements OnModuleInit {
     }
   }
 
-  async signInWithFirebase(idToken: string) {
+  async signInWithFirebase(idToken: string, userType: UserType) {
     if (!idToken) throw new BadRequestException('idToken is required');
 
     let decoded: admin.auth.DecodedIdToken;
@@ -64,12 +67,17 @@ export class FirebaseAuthService implements OnModuleInit {
     const photoURL = decoded.picture ?? null;
     const phoneNumber = decoded.phone_number ?? null;
 
+    // Select the correct repository based on userType
+    const repo = userType === UserType.TradesPerson
+      ? this.tradePersonRepo
+      : this.homeOwnerRepo;
+
     // Try find user by firebaseUid then by email
     let user = null;
     try {
-      user = firebaseUid ? await this.userRepo.findOne({ firebaseUid }) : null;
+      user = firebaseUid ? await repo.findOne({ firebaseUid }) : null;
       if (!user && email) {
-        user = await this.userRepo.findOne({ email });
+        user = await repo.findOne({ email });
       }
     } catch (err) {
       this.logger.error('User lookup failed', err as any);
@@ -85,30 +93,31 @@ export class FirebaseAuthService implements OnModuleInit {
         phone: phoneNumber ?? undefined,
         isVerified: true,
         role: Role.User,
+        userType,
       };
-        user = await this.userRepo.save(partial);
-      
+      user = await repo.save(partial);
     }
 
     // Issue application JWT
-
     const payload = {
       email: user.email,
       _id: user._id,
       role: user.role,
+      userType: user.userType,
       profileAvatar: user.profileAvatar,
       userName: user.userName,
-    }
+    };
     const token = this.tokenService.generateAccessToken(payload);
 
     return {
-        id: user._id?.toString?.() ?? user.id ?? null,
-        email: user.email ?? null,
-        token,
-        verified: user.isVerified ?? false,
-        userName: user.userName ?? null,
-        userRole: user.role ?? null,
-        profileAvatar: user.profileAvatar ?? null,
+      id: user._id?.toString?.() ?? user.id ?? null,
+      email: user.email ?? null,
+      token,
+      verified: user.isVerified ?? false,
+      userName: user.userName ?? null,
+      userRole: user.role ?? null,
+      userType: user.userType ?? null,
+      profileAvatar: user.profileAvatar ?? null,
     };
   }
 }

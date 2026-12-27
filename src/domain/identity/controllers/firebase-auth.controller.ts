@@ -14,7 +14,7 @@ export class FirebaseAuthController {
   @ApiBody({ type: FirebaseTokenDto })
   @ApiResponse({ description: 'Login response', type: Object })
   async signIn(@Body() body: FirebaseTokenDto) {
-    const res = await this.firebaseAuthService.signInWithFirebase(body.idToken);
+    const res = await this.firebaseAuthService.signInWithFirebase(body.idToken, body.userType);
     return adaptResponse(res);
   }
 }

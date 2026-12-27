@@ -1,5 +1,6 @@
 import {
   IsEmail,
+  IsEnum,
   IsMongoId,
   IsNotEmpty,
   IsNumberString,
@@ -188,6 +189,11 @@ export class FirebaseTokenDto {
   @IsNotEmpty()
   @ApiProperty({ description: 'Firebase ID token' })
   idToken: string;
+
+  @IsEnum(UserType)
+  @IsNotEmpty()
+  @ApiProperty({ enum: Object.values(UserType), description: 'User type: HOME_OWNER or TRADES_PERSON' })
+  userType: UserType;
 }
 
 export class AuthProfileResponseDto {

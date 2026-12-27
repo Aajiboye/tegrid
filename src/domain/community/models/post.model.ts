@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types, HydratedDocument } from 'mongoose';
+import { AuthorType } from '../enums/community.enum';
 
 export type PostDocument = HydratedDocument<Post>;
 
@@ -7,8 +8,11 @@ export type PostDocument = HydratedDocument<Post>;
 export class Post {
   _id?: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'HomeOwner', required: true })
+  @Prop({ type: Types.ObjectId, required: true })
   author: Types.ObjectId;
+
+  @Prop({ type: String, enum: AuthorType, required: true })
+  authorType: AuthorType;
 
   @Prop({ required: true, trim: true, index: true })
   title: string;
@@ -25,7 +29,7 @@ export class Post {
   @Prop({ default: 0 })
   commentCount: number;
 
-  @Prop({ type: [Types.ObjectId], default: [], ref: 'HomeOwner' })
+  @Prop({ type: [Types.ObjectId], default: [] })
   likedBy: Types.ObjectId[];
 
   @Prop({ type: Date, default: null })

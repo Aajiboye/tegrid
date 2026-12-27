@@ -28,8 +28,14 @@ export class CommunityService {
   ) {}
 
   async createPost(user: any, dto: CreatePostDto) {
+    const authorType =
+      user.userType === UserType.HomeOwner
+        ? AuthorType.HOME_OWNER
+        : AuthorType.TRADES_PERSON;
+
     const post = await this.postRepository.create({
       author: new Types.ObjectId(user._id),
+      authorType,
       title: dto.title,
       description: dto.description,
       images: dto.images || [],
@@ -43,7 +49,12 @@ export class CommunityService {
     const size = query.size || 10;
     const skip = (page - 1) * size;
 
-    const filter = { deletedAt: null };
+    const authorType =
+      user.userType === UserType.HomeOwner
+        ? AuthorType.HOME_OWNER
+        : AuthorType.TRADES_PERSON;
+
+    const filter = { deletedAt: null, authorType };
 
     const posts = await this.postModel.aggregate([
       { $match: filter },
@@ -85,6 +96,7 @@ export class CommunityService {
           images: 1,
           likeCount: 1,
           commentCount: 1,
+          authorType: 1,
           createdAt: 1,
           updatedAt: 1,
           'author._id': '$authorInfo._id',
@@ -97,7 +109,7 @@ export class CommunityService {
       },
     ]);
 
-    const total = await this.postRepository.countNonDeleted({});
+    const total = await this.postRepository.countNonDeleted({ authorType });
 
     const pageTotal = Math.ceil(total / size) || 1;
 
@@ -117,8 +129,13 @@ export class CommunityService {
       throw new BadRequestException('Invalid post ID');
     }
 
+    const authorType =
+      user.userType === UserType.HomeOwner
+        ? AuthorType.HOME_OWNER
+        : AuthorType.TRADES_PERSON;
+
     const post = await this.postModel.aggregate([
-      { $match: { _id: new Types.ObjectId(postId), deletedAt: null } },
+      { $match: { _id: new Types.ObjectId(postId), deletedAt: null, authorType } },
       {
         $lookup: {
           from: 'homeowners',
@@ -154,6 +171,7 @@ export class CommunityService {
           images: 1,
           likeCount: 1,
           commentCount: 1,
+          authorType: 1,
           likedBy: 1,
           createdAt: 1,
           updatedAt: 1,

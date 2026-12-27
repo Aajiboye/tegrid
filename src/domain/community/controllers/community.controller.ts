@@ -23,13 +23,13 @@ import { UserType } from 'src/domain/identity/enums/user-types.enum';
 @ApiTags('Community')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, UserTypeGuard)
-@RequireUserType(UserType.TRADESPERSON)
+@RequireUserType([UserType.HomeOwner, UserType.TRADESPERSON])
 @Controller('v1/community')
 export class CommunityController {
   constructor(private readonly communityService: CommunityService) {}
 
   @Post('posts')
-  @ApiOperation({ summary: 'Create a new post (Trade Residents only)' })
+  @ApiOperation({ summary: 'Create a new post' })
   async createPost(@user() currentUser: any, @Body() dto: CreatePostDto) {
     const doc = await this.communityService.createPost(currentUser, dto);
     return adaptResponse(doc, 'Post created successfully');

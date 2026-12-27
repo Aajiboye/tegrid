@@ -49,12 +49,14 @@ export class CommunityService {
     const size = query.size || 10;
     const skip = (page - 1) * size;
 
-    const authorType =
-      user.userType === UserType.HomeOwner
-        ? AuthorType.HOME_OWNER
-        : AuthorType.TRADES_PERSON;
-
-    const filter = { deletedAt: null, authorType };
+    // Tradeperson posts are visible only to tradepersons.
+    // Resident posts are visible to both residents and tradepersons.
+    const filter: any = { deletedAt: null };
+    if (user.userType === UserType.HomeOwner) {
+      // Residents see only resident (HOME_OWNER) posts
+      filter.authorType = AuthorType.HOME_OWNER;
+    }
+    // Tradepersons see both HOME_OWNER and TRADES_PERSON posts (no authorType filter needed)
 
     const posts = await this.postModel.aggregate([
       { $match: filter },
@@ -109,7 +111,11 @@ export class CommunityService {
       },
     ]);
 
-    const total = await this.postRepository.countNonDeleted({ authorType });
+    const countFilter: any = { deletedAt: null };
+    if (user.userType === UserType.HomeOwner) {
+      countFilter.authorType = AuthorType.HOME_OWNER;
+    }
+    const total = await this.postRepository.countNonDeleted(countFilter);
 
     const pageTotal = Math.ceil(total / size) || 1;
 
@@ -129,13 +135,16 @@ export class CommunityService {
       throw new BadRequestException('Invalid post ID');
     }
 
-    const authorType =
-      user.userType === UserType.HomeOwner
-        ? AuthorType.HOME_OWNER
-        : AuthorType.TRADES_PERSON;
+    // Tradeperson posts are visible only to tradepersons.
+    // Resident posts are visible to both residents and tradepersons.
+    const matchFilter: any = { _id: new Types.ObjectId(postId), deletedAt: null };
+    if (user.userType === UserType.HomeOwner) {
+      // Residents can only see resident (HOME_OWNER) posts
+      matchFilter.authorType = AuthorType.HOME_OWNER;
+    }
 
     const post = await this.postModel.aggregate([
-      { $match: { _id: new Types.ObjectId(postId), deletedAt: null, authorType } },
+      { $match: matchFilter },
       {
         $lookup: {
           from: 'homeowners',

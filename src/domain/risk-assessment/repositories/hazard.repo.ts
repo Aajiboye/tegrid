@@ -13,11 +13,11 @@ export class HazardRepository {
     }
 
     async findById(id: string | Types.ObjectId): Promise<Hazard | null> {
-        return this.hazardModel.findById(id).populate('jobType').lean();
+        return this.hazardModel.findById(id).populate('jobTypes').lean();
     }
 
     async update(id: string | Types.ObjectId, data: Partial<Hazard>): Promise<Hazard | null> {
-        return this.hazardModel.findByIdAndUpdate(id, data, { new: true }).populate('jobType').lean();
+        return this.hazardModel.findByIdAndUpdate(id, data, { new: true }).populate('jobTypes').lean();
     }
 
     async softDelete(id: string | Types.ObjectId): Promise<Hazard | null> {
@@ -27,21 +27,23 @@ export class HazardRepository {
     async findAll(filter: { isActive?: boolean; jobType?: string } = {}): Promise<Hazard[]> {
         const query: any = {};
         if (filter.isActive !== undefined) query.isActive = filter.isActive;
-        if (filter.jobType) query.jobType = new Types.ObjectId(filter.jobType);
-        return this.hazardModel.find(query).populate('jobType').sort({ createdAt: -1 }).lean();
+        if (filter.jobType) query.jobTypes = new Types.ObjectId(filter.jobType);
+        return this.hazardModel.find(query).populate('jobTypes').sort({ createdAt: -1 }).lean();
     }
 
     async findByJobType(jobTypeId: string | Types.ObjectId | null): Promise<Hazard[]> {
         const query: any = { isActive: true };
+
         if (jobTypeId) {
             query.$or = [
-                { jobType: new Types.ObjectId(jobTypeId) },
-                { jobType: null },
+                { jobTypes: new Types.ObjectId(jobTypeId) },
+                { jobTypes: { $size: 0 } },
             ];
         } else {
-            query.jobType = null;
+            query.jobTypes = { $size: 0 };
         }
-        return this.hazardModel.find(query).populate('jobType').sort({ severityWeight: -1 }).lean();
+
+        return this.hazardModel.find(query).populate('jobTypes').sort({ severityWeight: -1 }).lean();
     }
 
     async findByIds(ids: Types.ObjectId[]): Promise<Hazard[]> {

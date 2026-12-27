@@ -5,10 +5,14 @@ import { UpdateHazardDto } from '../dtos/update-hazard.dto';
 import { Hazard } from '../models/hazard.model';
 import { Types } from 'mongoose';
 import { HazardType } from '../enums/risk-assessment.enum';
+import { JobTypeRepository } from 'src/domain/jobs/repositories/job-type.repo';
 
 @Injectable()
 export class HazardService {
-    constructor(private readonly hazardRepository: HazardRepository) {}
+    constructor(
+        private readonly hazardRepository: HazardRepository,
+        private readonly jobTypeRepository: JobTypeRepository,
+    ) {}
 
     async create(dto: CreateHazardDto, adminId: string): Promise<Hazard> {
         const data: any = {
@@ -19,9 +23,10 @@ export class HazardService {
             createdBy: new Types.ObjectId(adminId),
         };
 
-        if (dto.jobType) {
-            data.jobType = new Types.ObjectId(dto.jobType);
+        if (dto.jobTypes && dto.jobTypes.length > 0) {
+            data.jobTypes = dto.jobTypes.map((id) => new Types.ObjectId(id));
         }
+        // Empty array = global by default from schema
 
         return this.hazardRepository.create(data);
     }
@@ -37,8 +42,10 @@ export class HazardService {
         if (dto.description !== undefined) data.description = dto.description;
         if (dto.hazardType !== undefined) data.hazardType = dto.hazardType;
         if (dto.severityWeight !== undefined) data.severityWeight = dto.severityWeight;
-        if (dto.jobType !== undefined) {
-            data.jobType = dto.jobType ? new Types.ObjectId(dto.jobType) : null;
+        if (dto.jobTypes !== undefined) {
+            data.jobTypes = dto.jobTypes.length > 0
+                ? dto.jobTypes.map((id) => new Types.ObjectId(id))
+                : [];
         }
 
         const updated = await this.hazardRepository.update(id, data);
@@ -78,7 +85,7 @@ export class HazardService {
             throw new ConflictException('Hazards already seeded. Use the create endpoint to add more.');
         }
 
-        const hazards = this.getDefaultHazards(adminId);
+        const hazards = await this.getDefaultHazards(adminId);
         for (const hazard of hazards) {
             await this.hazardRepository.create(hazard);
         }
@@ -86,9 +93,76 @@ export class HazardService {
         return { created: hazards.length };
     }
 
-    private getDefaultHazards(adminId: string): any[] {
+    /**
+     * Assigns job types to existing global hazards by matching hazard category to serviceCategory.
+     * Only updates hazards that currently have an empty jobTypes array (global).
+     */
+    async assignJobTypesToHazards(): Promise<{ updated: number }> {
+        // Map hazard type enum values to service category strings
+        const hazardTypeServiceCategoryMap: Record<string, string> = {
+            [HazardType.ELECTRICAL]: 'Electrical & Power',
+            [HazardType.PLUMBING]: 'Plumbing & Sanitation',
+            [HazardType.CARPENTRY]: 'Carpentry & Joinery',
+            [HazardType.PAINTING]: 'Painting & Decorating',
+            [HazardType.REFRIGERATION]: 'Refrigeration & AC',
+            [HazardType.ELECTRONICS]: 'Electronics & Gadgets',
+            [HazardType.CLEANING]: 'Cleaning & Sanitation',
+            [HazardType.WELDING]: 'Welding & Fabrication',
+            [HazardType.FIRE_SAFETY]: 'Fire Safety & Protection',
+            [HazardType.PEST_CONTROL]: 'Pest Control & Fumigation',
+            [HazardType.FIRE]: 'Fire Safety & Protection',
+            [HazardType.STRUCTURAL]: 'Carpentry & Joinery',
+            [HazardType.HEIGHT_WORK]: 'Painting & Decorating',
+            [HazardType.CONFINED_SPACE]: 'Plumbing & Sanitation',
+            [HazardType.CHEMICAL]: 'Cleaning & Sanitation',
+        };
+
+        // Find all global hazards (empty jobTypes)
+        const allHazards = await this.hazardRepository.findByJobType(null);
+        console.log(`Found ${allHazards.length} global hazards to process for job type assignment.`);
+        let updatedCount = 0;
+
+        for (const hazard of allHazards) {
+            const serviceCategory = hazardTypeServiceCategoryMap[hazard.hazardType];
+            if (!serviceCategory) continue; // skip GENERAL and other uncategorised types — stay global
+
+            const jobTypes = await this.jobTypeRepository.findByServiceCategory(serviceCategory);
+            if (jobTypes.length === 0) continue;
+
+            const jobTypeIds = jobTypes.map((jt) => jt._id instanceof Types.ObjectId ? jt._id : new Types.ObjectId(jt._id));
+
+            await this.hazardRepository.update(hazard._id!.toString(), { jobTypes: jobTypeIds } as any);
+            updatedCount++;
+        }
+
+        return { updated: updatedCount };
+    }
+
+    private async getDefaultHazards(adminId: string): Promise<any[]> {
         const adminObjectId = new Types.ObjectId(adminId);
         const hazards: any[] = [];
+
+        // Resolve job type ObjectIds by service category for targeted hazards
+        const jobTypeIdsByCategory: Record<string, Types.ObjectId[]> = {};
+        const categories = [
+            'Electrical & Power',
+            'Plumbing & Sanitation',
+            'Carpentry & Joinery',
+            'Painting & Decorating',
+            'Refrigeration & AC',
+            'Electronics & Gadgets',
+            'Cleaning & Sanitation',
+            'Welding & Fabrication',
+            'Fire Safety & Protection',
+            'Pest Control & Fumigation',
+        ];
+        for (const cat of categories) {
+            const jts = await this.jobTypeRepository.findByServiceCategory(cat);
+            jobTypeIdsByCategory[cat] = jts.map((jt) => {
+                const id = jt._id;
+                return id instanceof Types.ObjectId ? id : new Types.ObjectId(id);
+            });
+        }
 
         // --- Electrical ---
         const electricalHazards = [
@@ -109,7 +183,7 @@ export class HazardService {
                 description: h.desc,
                 hazardType: HazardType.ELECTRICAL,
                 severityWeight: h.weight,
-                jobType: null, // Applies to all relevant jobs
+                jobTypes: jobTypeIdsByCategory['Electrical & Power'] || [],
                 isActive: true,
                 createdBy: adminObjectId,
             });
@@ -132,9 +206,9 @@ export class HazardService {
             hazards.push({
                 question: h.q,
                 description: h.desc,
-                hazardType: HazardType.CHEMICAL,
+                hazardType: HazardType.PLUMBING,
                 severityWeight: h.weight,
-                jobType: null,
+                jobTypes: jobTypeIdsByCategory['Plumbing & Sanitation'] || [],
                 isActive: true,
                 createdBy: adminObjectId,
             });
@@ -155,9 +229,9 @@ export class HazardService {
             hazards.push({
                 question: h.q,
                 description: h.desc,
-                hazardType: HazardType.STRUCTURAL,
+                hazardType: HazardType.CARPENTRY,
                 severityWeight: h.weight,
-                jobType: null,
+                jobTypes: jobTypeIdsByCategory['Carpentry & Joinery'] || [],
                 isActive: true,
                 createdBy: adminObjectId,
             });
@@ -177,15 +251,15 @@ export class HazardService {
             hazards.push({
                 question: h.q,
                 description: h.desc,
-                hazardType: HazardType.CHEMICAL,
+                hazardType: HazardType.PAINTING,
                 severityWeight: h.weight,
-                jobType: null,
+                jobTypes: jobTypeIdsByCategory['Painting & Decorating'] || [],
                 isActive: true,
                 createdBy: adminObjectId,
             });
         }
 
-        // --- General Hazards (apply to all job types) ---
+        // --- General Hazards (truly global — empty jobTypes array) ---
         const generalHazards = [
             { q: 'Is there inadequate or missing Personal Protective Equipment (PPE) for this job?', desc: 'PPE is the last line of defence against workplace hazards.', weight: 8 },
             { q: 'Are there unsecured heavy objects or materials overhead?', desc: 'Overhead hazards can cause serious injury from falling objects.', weight: 7 },
@@ -202,7 +276,7 @@ export class HazardService {
                 description: h.desc,
                 hazardType: HazardType.GENERAL,
                 severityWeight: h.weight,
-                jobType: null,
+                jobTypes: [], // Empty = global
                 isActive: true,
                 createdBy: adminObjectId,
             });

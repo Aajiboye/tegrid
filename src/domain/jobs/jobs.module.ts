@@ -74,7 +74,7 @@ import { SettingsModule } from '../settings/settings.module';
         forwardRef(() => MessagingModule),
         NotificationsModule,
         SettingsModule,
-        RiskAssessmentModule,
+        forwardRef(() => RiskAssessmentModule),
     ],
     providers: [
         JobTypeRepository,

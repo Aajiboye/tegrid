@@ -18,8 +18,8 @@ export class Hazard {
     @Prop({ required: true, min: 1, max: 10 })
     severityWeight: number;
 
-    @Prop({ type: Types.ObjectId, ref: 'JobType', default: null })
-    jobType: Types.ObjectId | null;
+    @Prop({ type: [{ type: Types.ObjectId, ref: 'JobType' }], default: [] })
+    jobTypes: Types.ObjectId[];
 
     @Prop({ type: Boolean, default: true })
     isActive: boolean;

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Hazard, HazardSchema } from './models/hazard.model';
 import { RiskAssessment, RiskAssessmentSchema } from './models/risk-assessment.model';
@@ -10,6 +10,8 @@ import { AdminHazardController } from './controllers/admin-hazard.controller';
 import { RiskAssessmentController } from './controllers/risk-assessment.controller';
 import { AdminRiskAssessmentController } from './controllers/admin-risk-assessment.controller';
 import { JobRequest, JobRequestSchema } from '../jobs/models/job-request.model';
+import { JobTypeRepository } from '../jobs/repositories/job-type.repo';
+import { JobsModule } from '../jobs/jobs.module';
 
 @Module({
     imports: [
@@ -18,12 +20,14 @@ import { JobRequest, JobRequestSchema } from '../jobs/models/job-request.model';
             { name: RiskAssessment.name, schema: RiskAssessmentSchema },
             { name: JobRequest.name, schema: JobRequestSchema },
         ]),
+        forwardRef(() => JobsModule),
     ],
     providers: [
         HazardRepository,
         RiskAssessmentRepository,
         HazardService,
         RiskAssessmentService,
+        JobTypeRepository,
     ],
     controllers: [
         AdminHazardController,

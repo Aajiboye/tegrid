@@ -16,6 +16,10 @@ export class JobTypeRepository {
     return this.model.findOne(query).lean();
   }
 
+  async findByServiceCategory(serviceCategory: string) {
+    return this.model.find({ serviceCategory }).lean();
+  }
+
   async create(doc: Partial<JobType>) {
     const d = new this.model(doc);
     return d.save();

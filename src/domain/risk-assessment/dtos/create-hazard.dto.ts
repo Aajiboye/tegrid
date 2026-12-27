@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsNumber, IsEnum, IsMongoId, Min, Max } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsNumber, IsEnum, IsMongoId, IsArray, Min, Max, ArrayMinSize } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { HazardType } from '../enums/risk-assessment.enum';
 
@@ -24,8 +24,10 @@ export class CreateHazardDto {
     @Max(10)
     severityWeight: number;
 
-    @ApiPropertyOptional({ description: 'Job type ID (null = applies to all job types)' })
-    @IsMongoId()
+    @ApiPropertyOptional({ description: 'Job type IDs (empty array = global hazard for all job types)', type: [String] })
+    @IsArray()
+    @IsMongoId({ each: true })
     @IsOptional()
-    jobType?: string;
+    @ArrayMinSize(0)
+    jobTypes?: string[];
 }

@@ -74,4 +74,11 @@ export class AdminHazardController {
         const result = await this.hazardService.seedDefaultHazards(user._id);
         return adaptResponse(result, 'Default hazards seeded successfully');
     }
+
+    @Post('assign-job-types')
+    @ApiOperation({ summary: 'Assign existing global hazards to specific job types based on their hazard category' })
+    async assignJobTypes() {
+        const result = await this.hazardService.assignJobTypesToHazards();
+        return adaptResponse(result, 'Job types assigned to hazards successfully');
+    }
 }

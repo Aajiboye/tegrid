@@ -1,5 +1,6 @@
 import {
   IsEmail,
+  IsEnum,
   IsMongoId,
   IsNotEmpty,
   IsNumberString,

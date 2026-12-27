@@ -162,11 +162,7 @@ export class JobsService {
       if (!tradePerson) {
         throw new BadRequestException('Invalid tradespersonId');
       }
-      const kycStatus = await this.tradePersonKycService.getKycStatus(tradePerson);
-      const isKycComplete = Object.values(kycStatus).every(Boolean);
-      if (!isKycComplete) {
-        throw new BadRequestException('Tradesperson KYC is incomplete. Cannot assign private job.');
-      }
+     
       const kycProfile = await this.tradePersonKycService.getKycProfile(tradePerson);
       if (kycProfile.status !== 'APPROVED') {
         throw new BadRequestException('Tradesperson KYC is not approved. Cannot assign private job.');

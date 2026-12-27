@@ -6,10 +6,12 @@ import { TokenService } from '../../../shared/services/token.service';
 import { ConfigService } from '@nestjs/config';
 import { Role } from '../enums/roles.enum';
 import { UserType } from '../enums/user-types.enum';
+import { OAuth2Client } from 'google-auth-library';
 
 @Injectable()
-export class FirebaseAuthService implements OnModuleInit {
+export class FirebaseAuthService {
   private readonly logger = new Logger(FirebaseAuthService.name);
+  private googleClient: OAuth2Client;
 
   constructor(
     private readonly homeOwnerRepo: HomeOwnerRepository,
@@ -20,49 +22,46 @@ export class FirebaseAuthService implements OnModuleInit {
     // keep constructor thin; init moved to onModuleInit
   }
 
-  async onModuleInit() {
-    // Initialize Firebase Admin once when module initializes
-    if (admin.apps.length) {
-      this.logger.log('Firebase admin already initialized (skipping)');
-      return;
-    }
+  // async onModuleInit() {
+  //   // Initialize Firebase Admin once when module initializes
+  //   if (admin.apps.length) {
+  //     this.logger.log('Firebase admin already initialized (skipping)');
+  //     return;
+  //   }
 
-    try {
-      const useJson = this.config.get<string>('FIREBASE_SERVICE_ACCOUNT_JSON');
-      if (useJson) {
-        this.logger.log('Initializing Firebase Admin SDK from JSON env');
-        const svc = JSON.parse(useJson);
-        admin.initializeApp({
-          credential: admin.credential.cert(svc),
-        });
-      } else {
-        this.logger.log('Initializing Firebase Admin SDK with default credentials');
-        admin.initializeApp();
-      }
-      this.logger.log('Firebase admin initialized');
-    } catch (err) {
-      this.logger.error('Failed to init Firebase admin', err as any);
-      // do not throw here — verification will fail later if not configured
-    }
-  }
+  //   try {
+  //     const useJson = this.config.get<string>('FIREBASE_SERVICE_ACCOUNT_JSON');
+  //     if (useJson) {
+  //       this.logger.log('Initializing Firebase Admin SDK from JSON env');
+  //       const svc = JSON.parse(useJson);
+  //       admin.initializeApp({
+  //         credential: admin.credential.cert(svc),
+  //       });
+  //     } else {
+  //       this.logger.log('Initializing Firebase Admin SDK with default credentials');
+  //       admin.initializeApp();
+  //     }
+  //     this.logger.log('Firebase admin initialized');
+  //   } catch (err) {
+  //     this.logger.error('Failed to init Firebase admin', err as any);
+  //     // do not throw here — verification will fail later if not configured
+  //   }
+  // }
 
   async signInWithFirebase(idToken: string, userType: UserType) {
     if (!idToken) throw new BadRequestException('idToken is required');
 
-    let decoded: admin.auth.DecodedIdToken;
-    try {
-      decoded = await admin.auth().verifyIdToken(idToken, true);
-    } catch (err) {
-      // try without checkRevoked in case token was minted recently
-      try {
-        decoded = await admin.auth().verifyIdToken(idToken);
-      } catch (err2) {
-        this.logger.warn('Firebase token verification failed', (err2 as any)?.message);
-        throw new BadRequestException('Invalid Authentication token');
-      }
+    const googleClientId = this.config.get<string>('GOOGLE_CLIENT_ID');
+    if (!this.googleClient) {
+      if (!googleClientId) throw new BadRequestException('Google client not configured');
+      this.googleClient = new OAuth2Client(googleClientId);
     }
 
-    const firebaseUid = decoded.uid;
+    const ticket = await this.googleClient.verifyIdToken({ idToken, audience: googleClientId });
+    const decoded: any = ticket.getPayload();
+    if (!decoded) throw new BadRequestException('Invalid Google token');
+
+    const firebaseUid = decoded.sub;
     const email = decoded.email ?? null;
     const photoURL = decoded.picture ?? null;
     const phoneNumber = decoded.phone_number ?? null;

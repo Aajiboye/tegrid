@@ -12,6 +12,7 @@ import { AdminRiskAssessmentController } from './controllers/admin-risk-assessme
 import { JobRequest, JobRequestSchema } from '../jobs/models/job-request.model';
 import { JobTypeRepository } from '../jobs/repositories/job-type.repo';
 import { JobsModule } from '../jobs/jobs.module';
+import { JobType, JobTypeSchema } from '../jobs/models/job-type.model';
 
 @Module({
     imports: [
@@ -19,6 +20,7 @@ import { JobsModule } from '../jobs/jobs.module';
             { name: Hazard.name, schema: HazardSchema },
             { name: RiskAssessment.name, schema: RiskAssessmentSchema },
             { name: JobRequest.name, schema: JobRequestSchema },
+            {name: JobType.name, schema: JobTypeSchema}
         ]),
         forwardRef(() => JobsModule),
     ],

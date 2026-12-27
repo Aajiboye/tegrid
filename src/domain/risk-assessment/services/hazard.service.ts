@@ -119,6 +119,7 @@ export class HazardService {
 
         // Find all global hazards (empty jobTypes)
         const allHazards = await this.hazardRepository.findByJobType(null);
+        console.log(`Found ${allHazards.length} global hazards to process for job type assignment.`);
         let updatedCount = 0;
 
         for (const hazard of allHazards) {

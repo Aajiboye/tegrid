@@ -7,11 +7,19 @@ import { ConfigService } from '@nestjs/config';
 import { Role } from '../enums/roles.enum';
 import { UserType } from '../enums/user-types.enum';
 import { OAuth2Client } from 'google-auth-library';
+import { FirebaseAuthClient } from '../dtos/auth.payload.dto';
+import * as jwt from 'jsonwebtoken';
+import jwksClient from 'jwks-rsa';
 
 @Injectable()
 export class FirebaseAuthService {
   private readonly logger = new Logger(FirebaseAuthService.name);
   private googleClient: OAuth2Client;
+  private readonly appleJwks = jwksClient({
+    jwksUri: 'https://appleid.apple.com/auth/keys',
+    cache: true,
+    rateLimit: true,
+  });
 
   constructor(
     private readonly homeOwnerRepo: HomeOwnerRepository,
@@ -48,18 +56,15 @@ export class FirebaseAuthService {
   //   }
   // }
 
-  async signInWithFirebase(idToken: string, userType: UserType) {
+  async signInWithFirebase(
+    idToken: string,
+    userType: UserType,
+    client: FirebaseAuthClient = FirebaseAuthClient.GOOGLE,
+  ) {
     if (!idToken) throw new BadRequestException('idToken is required');
 
-    const googleClientId = this.config.get<string>('GOOGLE_CLIENT_ID');
-    if (!this.googleClient) {
-      if (!googleClientId) throw new BadRequestException('Google client not configured');
-      this.googleClient = new OAuth2Client(googleClientId);
-    }
-
-    const ticket = await this.googleClient.verifyIdToken({ idToken, audience: googleClientId });
-    const decoded: any = ticket.getPayload();
-    if (!decoded) throw new BadRequestException('Invalid Google token');
+    const decoded = await this.verifyByClient(idToken, client, userType);
+    if (!decoded) throw new BadRequestException('Invalid token');
 
     const firebaseUid = decoded.sub;
     const email = decoded.email ?? null;
@@ -89,7 +94,7 @@ export class FirebaseAuthService {
         email,
         userName: email ? email.split('@')[0] : `user_${firebaseUid.substring(0, 8)}`,
         profileAvatar: photoURL ?? undefined,
-        phone: phoneNumber ?? undefined,
+        phoneNumber: phoneNumber ?? undefined,
         isVerified: true,
         role: Role.User,
         userType,
@@ -118,5 +123,83 @@ export class FirebaseAuthService {
       userType: user.userType ?? null,
       profileAvatar: user.profileAvatar ?? null,
     };
+  }
+
+  private async verifyByClient(
+    idToken: string,
+    client: FirebaseAuthClient,
+    userType: UserType,
+  ): Promise<Record<string, any>> {
+    if (client === FirebaseAuthClient.APPLE) {
+      return this.verifyAppleIdToken(idToken, userType);
+    }
+
+    return this.verifyGoogleIdToken(idToken);
+  }
+
+  private async verifyGoogleIdToken(idToken: string): Promise<Record<string, any>> {
+    const googleClientId = this.config.get<string>('GOOGLE_CLIENT_ID');
+    if (!googleClientId) {
+      throw new BadRequestException('Google client not configured');
+    }
+
+    if (!this.googleClient) {
+      this.googleClient = new OAuth2Client(googleClientId);
+    }
+
+    const ticket = await this.googleClient.verifyIdToken({ idToken, audience: googleClientId });
+    const payload = ticket.getPayload();
+    if (!payload) {
+      throw new BadRequestException('Invalid Google token');
+    }
+
+    return payload as Record<string, any>;
+  }
+
+  private resolveAppleClientId(userType: UserType): string | undefined {
+    if (userType === UserType.HomeOwner) {
+      return (
+        this.config.get<string>('APPLE_CLIENT_ID_HOME_OWNER')
+      );
+    }
+
+    return (
+      this.config.get<string>('APPLE_CLIENT_ID_TRADE_PERSON')
+    );
+  }
+
+  private async verifyAppleIdToken(
+    idToken: string,
+    userType: UserType,
+  ): Promise<Record<string, any>> {
+    const appleClientId = this.resolveAppleClientId(userType);
+    if (!appleClientId) {
+      throw new BadRequestException('Apple client not configured');
+    }
+
+    const decoded = jwt.decode(idToken, { complete: true }) as
+      | { header?: { kid?: string } }
+      | null;
+
+    const kid = decoded?.header?.kid;
+    if (!kid) {
+      throw new BadRequestException('Invalid Apple token header');
+    }
+
+    const signingKey = await this.appleJwks.getSigningKey(kid);
+    const publicKey = signingKey.getPublicKey();
+
+    try {
+      const verified = jwt.verify(idToken, publicKey, {
+        algorithms: ['RS256'],
+        issuer: 'https://appleid.apple.com',
+        audience: appleClientId,
+      }) as Record<string, any>;
+
+      return verified;
+    } catch (error) {
+      this.logger.warn(`Apple token verification failed: ${(error as Error).message}`);
+      throw new BadRequestException('Invalid Apple token');
+    }
   }
 }

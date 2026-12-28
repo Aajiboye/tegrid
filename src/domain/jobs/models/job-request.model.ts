@@ -10,6 +10,7 @@ export enum JobStatus {
   OPEN = 'OPEN',
   QUOTATION_SUBMITTED = 'QUOTATION_SUBMITTED',
   QUOTATION_PAID = 'QUOTATION_PAID',
+  JOB_STARTED = 'JOB_STARTED',
   COMPLETED = 'COMPLETED',
 }
 
@@ -85,6 +86,9 @@ export class JobRequest {
 
   @Prop({ type: Types.ObjectId, ref: 'TradePerson', default: null })
   jobCompletionRequestedBy?: Types.ObjectId;
+
+  @Prop({ type: Date, default: null })
+  tradePersonCompletedAt?: Date;
 
   @Prop({ type: Date, default: null })
   qaApprovedAt?: Date;

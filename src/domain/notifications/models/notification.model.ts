@@ -3,6 +3,8 @@ import { Types } from 'mongoose';
 
 export type NotificationType =
   | 'JOB_MATCHED'
+  | 'JOB_STARTED'
+  | 'JOB_COMPLETION_REQUESTED'
   | 'QUOTE_APPROVED'
   | 'QUOTE_REJECTED'
   | 'QUOTE_REVISED'

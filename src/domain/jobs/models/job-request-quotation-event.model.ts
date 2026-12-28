@@ -7,6 +7,8 @@ export type QuotationEventType =
   | 'QUOTE_APPROVED'
   | 'QUOTE_REJECTED'
   | 'RESIDENT_PAID'
+  | 'JOB_STARTED'
+  | 'JOB_COMPLETION_REQUESTED'
   | 'PAYMENT_RELEASED'
   | 'JOB_COMPLETED'
   | 'QA_APPROVED';
@@ -29,6 +31,8 @@ export class JobRequestQuotationEvent {
       'QUOTE_APPROVED',
       'QUOTE_REJECTED',
       'RESIDENT_PAID',
+  'JOB_STARTED',
+  'JOB_COMPLETION_REQUESTED',
       'PAYMENT_RELEASED',
       'JOB_COMPLETED',
       'QA_APPROVED',

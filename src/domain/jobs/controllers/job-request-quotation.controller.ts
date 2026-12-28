@@ -96,6 +96,34 @@ export class JobRequestQuotationController {
     return adaptResponse(result, result.message);
   }
 
+  @Post('mark-completed')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'TradePerson: Mark their side of the job as completed (awaiting homeowner confirmation)' })
+  async markCompletedByTradePerson(
+    @user() currentUser: TradePerson,
+    @Param('jobRequestId') jobRequestId: string,
+  ) {
+    const result = await this.quotationService.markJobCompletedByTradePerson(
+      currentUser._id.toString(),
+      jobRequestId,
+    );
+    return adaptResponse(result, result.message);
+  }
+
+  @Post('start')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'TradePerson: Mark a paid job as started' })
+  async markJobStartedByTradePerson(
+    @user() currentUser: TradePerson,
+    @Param('jobRequestId') jobRequestId: string,
+  ) {
+    const result = await this.quotationService.markJobStartedByTradePerson(
+      currentUser._id.toString(),
+      jobRequestId,
+    );
+    return adaptResponse(result, 'Job marked as started successfully');
+  }
+
   @Delete()
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete pending quotation for a job request' })

@@ -99,6 +99,8 @@ export class JobRequestResponseDto {
   createdBy: any;
   @ApiPropertyOptional({ description: 'Tradesperson id for PRIVATE jobs' })
   tradespersonId?: string;
+  @ApiPropertyOptional({ example: false, description: 'Whether homeowner has verified the post-payment job code' })
+  codeVerified?: boolean;
   @ApiProperty({ example: '2026-08-01T12:00:00.000Z' })
   createdAt: string;
 }

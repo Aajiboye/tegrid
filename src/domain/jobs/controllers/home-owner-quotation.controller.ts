@@ -15,6 +15,7 @@ import { PayUpfrontResponseDto } from '../dtos/payment.dto';
 import {
   VerificationCodeResponseDto,
   VerifyCodeDto,
+  VerifyCodeResponseDto,
 } from '../dtos/verification-code.dto';
 import { CreateReviewDto, ReviewResponseDto } from '../dtos/review.dto';
 import { UserType } from 'src/domain/identity/enums/user-types.enum';
@@ -134,6 +135,7 @@ export class HomeOwnerQuotationController {
   @ApiBearerAuth()
   @ApiBody({ type: VerifyCodeDto })
   @ApiOperation({ summary: 'HomeOwner: Verify the code presented by the tradesperson' })
+  @ApiResponse({ description: 'Code verification status', type: VerifyCodeResponseDto })
   async verifyCode(
     @user() currentUser: HomeOwner,
     @Param('jobRequestId') jobRequestId: string,

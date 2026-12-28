@@ -15,4 +15,18 @@ export class VerificationCodeResponseDto {
 
   @ApiProperty({ example: '2026-10-21T12:00:00.000Z' })
   generatedAt: string;
+
+  @ApiProperty({ example: false })
+  codeVerified: boolean;
+}
+
+export class VerifyCodeResponseDto {
+  @ApiProperty({ example: true })
+  valid: boolean;
+
+  @ApiProperty({ example: 'Verification code is valid' })
+  message: string;
+
+  @ApiProperty({ example: true })
+  codeVerified: boolean;
 }

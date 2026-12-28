@@ -676,6 +676,7 @@ export class JobRequestQuotationService {
         tradespersonId: quotation.tradePerson,
         verificationCode,
         verificationCodeGeneratedAt: new Date(),
+        codeVerified: false,
       });
 
       await this.messagingService.sendSystemJobMessage(
@@ -929,7 +930,7 @@ export class JobRequestQuotationService {
     homeOwnerId: string,
     jobRequestId: string,
     code: string,
-  ): Promise<{ valid: boolean; message: string }> {
+  ): Promise<{ valid: boolean; message: string; codeVerified: boolean }> {
     const jobRequest = await this.jobRequestRepo.findOne({
       _id: new Types.ObjectId(jobRequestId),
       createdBy: new Types.ObjectId(homeOwnerId),
@@ -943,9 +944,17 @@ export class JobRequestQuotationService {
     }
 
     const valid = jobRequest.verificationCode === code;
+
+    if (valid && !jobRequest.codeVerified) {
+      await this.jobRequestRepo.update(jobRequestId, {
+        codeVerified: true,
+      });
+    }
+
     return {
       valid,
       message: valid ? 'Verification code is valid' : 'Verification code is invalid',
+      codeVerified: valid ? true : !!jobRequest.codeVerified,
     };
   }
 
@@ -970,6 +979,7 @@ export class JobRequestQuotationService {
       generatedAt: jobRequest.verificationCodeGeneratedAt
         ? new Date(jobRequest.verificationCodeGeneratedAt).toISOString()
         : undefined,
+      codeVerified: !!jobRequest.codeVerified,
     };
   }
 

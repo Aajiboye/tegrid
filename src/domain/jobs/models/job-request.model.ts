@@ -74,6 +74,9 @@ export class JobRequest {
   @Prop({ type: Date, default: null })
   verificationCodeGeneratedAt?: Date;
 
+  @Prop({ type: Boolean, default: false })
+  codeVerified?: boolean;
+
   @Prop({ type: Date, default: null })
   jobCompletedAt?: Date;
 

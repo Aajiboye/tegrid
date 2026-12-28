@@ -4,7 +4,7 @@ import { Model, Types } from 'mongoose';
 import { RiskAssessmentRepository } from '../repositories/risk-assessment.repo';
 import { HazardRepository } from '../repositories/hazard.repo';
 import { EvaluateRiskDto, HazardAnswerDto } from '../dtos/evaluate-risk.dto';
-import { RiskAssessment } from '../models/risk-assessment.model';
+import { HazardResponse, RiskAssessment } from '../models/risk-assessment.model';
 import { RiskLevel, RiskAssessmentStatus } from '../enums/risk-assessment.enum';
 import { JobRequest } from 'src/domain/jobs/models/job-request.model';
 import { PageOptions, PaginatedResponse } from 'src/shared/dtos/pagination';
@@ -47,19 +47,21 @@ export class RiskAssessmentService {
         // Build response objects with validated data
         const hazardMap = new Map(hazards.map((h) => [h._id!.toString(), h]));
         let totalScore = 0;
-        const responses = dto.responses.map((r: HazardAnswerDto) => {
+        const responses: HazardResponse[] = dto.responses.map((r: HazardAnswerDto) => {
             const hazard = hazards.find((h) => h._id!.toString() === r.hazardId);
             const weight = hazard?.severityWeight || 0;
             if (r.answer) {
                 totalScore += weight;
             }
-            return {
+            const response: HazardResponse = {
                 hazardId: new Types.ObjectId(r.hazardId),
                 question: hazard?.question || 'Unknown hazard',
                 answer: r.answer,
                 severityWeight: weight,
             };
+            return response;
         });
+
 
         const riskLevel = this.computeRiskLevel(totalScore);
 
@@ -116,10 +118,10 @@ export class RiskAssessmentService {
         if (!assessment) {
             throw new NotFoundException('No risk assessment found for this job');
         }
-
+console.log('User Type:', userType, 'User ID:', userId, 'Assessment Trade Person ID:', assessment.tradePerson.toString());
         // Trade person can only view their own assessments
-        if (userType === 'TRADES_PERSON' || userType === 'TRADESPERSON') {
-            if (assessment.tradePerson.toString() !== userId) {
+        if (userType === 'TRADESPERSON') {
+            if (assessment.tradePerson._id.toString() !== userId) {
                 throw new ForbiddenException('You can only view your own risk assessments');
             }
         }

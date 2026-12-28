@@ -2,7 +2,8 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { RiskLevel, RiskAssessmentStatus } from '../enums/risk-assessment.enum';
 
-class HazardResponse {
+@Schema({ _id: false })
+export class HazardResponse {
     @Prop({ type: Types.ObjectId, ref: 'Hazard', required: true })
     hazardId: Types.ObjectId;
 

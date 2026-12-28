@@ -995,8 +995,8 @@ export class JobRequestQuotationService {
       throw new NotFoundException('Job request not found or does not belong to you');
     }
 
-    if (jobRequest.status !== JobStatus.QUOTATION_PAID) {
-      throw new BadRequestException('Job must be paid before it can be marked as complete');
+    if (![JobStatus.QUOTATION_PAID, JobStatus.JOB_STARTED].includes(jobRequest.status as JobStatus)) {
+      throw new BadRequestException('Job must be paid/started before it can be marked as complete');
     }
 
     const satisfactoryPeriodDays = 14;
@@ -1033,6 +1033,67 @@ export class JobRequestQuotationService {
     };
   }
 
+  async markJobStartedByTradePerson(
+    tradePersonId: string,
+    jobRequestId: string,
+  ): Promise<{ jobRequestId: string; status: string }> {
+    const jobRequest = await this.jobRequestRepo.findById(jobRequestId);
+    if (!jobRequest) {
+      throw new NotFoundException('Job request not found');
+    }
+
+    const quotation = await this.quotationRepo.findPaidByJobRequestId(jobRequestId);
+    if (!quotation || quotation.tradePerson.toString() !== tradePersonId) {
+      throw new ForbiddenException('Only the assigned tradesperson can mark this job as started');
+    }
+
+    if (jobRequest.status === JobStatus.JOB_STARTED) {
+      return {
+        jobRequestId: jobRequest._id.toString(),
+        status: JobStatus.JOB_STARTED,
+      };
+    }
+
+    if (jobRequest.status !== JobStatus.QUOTATION_PAID) {
+      throw new BadRequestException('Only a paid job can be marked as started');
+    }
+
+    const updated = await this.jobRequestRepo.update(jobRequestId, {
+      status: JobStatus.JOB_STARTED,
+    });
+
+    if (quotation) {
+      await this.eventRepo.create({
+        quotation: quotation._id,
+        jobRequest: quotation.jobRequest,
+        tradePerson: quotation.tradePerson,
+        eventType: 'JOB_STARTED',
+        notes: 'Tradesperson marked job as started',
+        performedBy: new Types.ObjectId(tradePersonId),
+      });
+
+      if (await this.settingsChecker.canNotify(jobRequest.createdBy.toString(), UserType.HomeOwner, 'jobUpdates')) {
+        await this.notificationService.create({
+          userId: jobRequest.createdBy.toString(),
+          userType: UserType.HomeOwner,
+          type: 'JOB_STARTED',
+          title: 'Job started',
+          message: 'Tradesperson has marked this job as started.',
+          data: {
+            quotationId: quotation._id.toString(),
+            jobRequestId,
+            screen: 'JobDetails',
+          },
+        });
+      }
+    }
+
+    return {
+      jobRequestId: updated._id.toString(),
+      status: updated.status,
+    };
+  }
+
   async requestJobCompletion(
     tradePersonId: string,
     jobRequestId: string,
@@ -1063,6 +1124,68 @@ export class JobRequestQuotationService {
     );
 
     return { message: 'Completion request sent to homeowner' };
+  }
+
+  async markJobCompletedByTradePerson(
+    tradePersonId: string,
+    jobRequestId: string,
+  ): Promise<{ message: string; jobRequestId: string; status: string }> {
+    const jobRequest = await this.jobRequestRepo.findById(jobRequestId);
+    if (!jobRequest) {
+      throw new NotFoundException('Job request not found');
+    }
+
+    const quotation = await this.quotationRepo.findPaidByJobRequestId(jobRequestId);
+    if (!quotation || quotation.tradePerson.toString() !== tradePersonId) {
+      throw new ForbiddenException('Only the assigned tradesperson can mark this job as completed');
+    }
+
+    if (![JobStatus.QUOTATION_PAID, JobStatus.JOB_STARTED].includes(jobRequest.status as JobStatus)) {
+      throw new BadRequestException('Job must be paid/started before tradesperson can mark completion');
+    }
+
+    await this.jobRequestRepo.update(jobRequestId, {
+      status: JobStatus.JOB_STARTED,
+      jobCompletionRequestedBy: new Types.ObjectId(tradePersonId),
+      tradePersonCompletedAt: new Date(),
+    });
+
+    await this.eventRepo.create({
+      quotation: quotation._id,
+      jobRequest: quotation.jobRequest,
+      tradePerson: quotation.tradePerson,
+      eventType: 'JOB_COMPLETION_REQUESTED',
+      notes: 'Tradesperson marked job as completed and requested homeowner confirmation',
+      performedBy: new Types.ObjectId(tradePersonId),
+    });
+
+    await this.messagingService.sendSystemJobMessage(
+      jobRequest.createdBy.toString(),
+      'HOME_OWNER',
+      jobRequestId,
+      'The tradesperson has marked this job as completed. Please confirm completion from your side.',
+    );
+
+    if (await this.settingsChecker.canNotify(jobRequest.createdBy.toString(), UserType.HomeOwner, 'jobUpdates')) {
+      await this.notificationService.create({
+        userId: jobRequest.createdBy.toString(),
+        userType: UserType.HomeOwner,
+        type: 'JOB_COMPLETION_REQUESTED',
+        title: 'Job completion confirmation needed',
+        message: 'Tradesperson marked this job as completed. Please review and confirm completion.',
+        data: {
+          quotationId: quotation._id.toString(),
+          jobRequestId,
+          screen: 'JobDetails',
+        },
+      });
+    }
+
+    return {
+      message: 'Tradesperson completion recorded; homeowner confirmation requested',
+      jobRequestId,
+      status: JobStatus.JOB_STARTED,
+    };
   }
 
   async approveQa(adminId: string, jobRequestId: string): Promise<{ message: string }> {

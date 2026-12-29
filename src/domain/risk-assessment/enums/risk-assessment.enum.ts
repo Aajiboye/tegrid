@@ -1,3 +1,8 @@
+export enum HazardRiskCategory {
+    TRADE_SPECIFIC = 'TRADE_SPECIFIC',
+    COMMON = 'COMMON',
+}
+
 export enum HazardType {
     ELECTRICAL = 'ELECTRICAL',
     FIRE = 'FIRE',

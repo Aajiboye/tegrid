@@ -139,4 +139,16 @@ export class TradePersonTransactionDetailDto extends TradePersonTransactionItemD
 
   @ApiPropertyOptional()
   total?: number;
+
+  @ApiPropertyOptional()
+  managementFee?: number;
+
+  @ApiPropertyOptional()
+  materialsCost?: number;
+
+  @ApiPropertyOptional()
+  toolsCost?: number;
+
+  @ApiPropertyOptional()
+  workmanshipCost?: number;
 }

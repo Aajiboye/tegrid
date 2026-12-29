@@ -6,6 +6,7 @@ interface ApiConfigProps {
 
 interface PaymentConfigProps {
   upfrontReleasePercentage: number;
+  upfrontWorkmanshipReleasePercentage: number;
   paystackSecret: string;
   paystackPublicKey: string;
   callbackUrl: string;

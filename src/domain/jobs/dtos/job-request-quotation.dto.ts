@@ -284,6 +284,26 @@ export class JobRequestQuotationResponseDto {
   @ApiPropertyOptional({ example: 10500 })
   totalAmount?: number;
 
+  /** Total workmanship cost in minor units */
+  @ApiPropertyOptional({ example: 500000 })
+  workmanshipTotal?: number;
+
+  /** Total materials cost in minor units (qty * unitPrice + vat) */
+  @ApiPropertyOptional({ example: 400000 })
+  materialsTotal?: number;
+
+  /** Total tools cost in minor units (qty * unitPrice + vat) */
+  @ApiPropertyOptional({ example: 150000 })
+  toolsTotal?: number;
+
+  /** Management fee rate (%) applied to workmanship */
+  @ApiPropertyOptional({ example: 7.5 })
+  managementFeeRate?: number;
+
+  /** Management fee amount in minor units retained by the platform */
+  @ApiPropertyOptional({ example: 37500 })
+  managementFeeAmount?: number;
+
   @ApiPropertyOptional({ example: 1 })
   currentRevisionNumber?: number;
 

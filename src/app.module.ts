@@ -21,6 +21,7 @@ import { LearningModule } from './domain/learning/learning.module';
 import { SettingsModule } from './domain/settings/settings.module';
 import { CommunityModule } from './domain/community/community.module';
 import { RiskAssessmentModule } from './domain/risk-assessment/risk-assessment.module';
+import { PlatformConfigModule } from './domain/platform-config/platform-config.module';
 
 const configService = new ConfigService();
 
@@ -52,6 +53,7 @@ const configService = new ConfigService();
     SettingsModule,
     CommunityModule,
     RiskAssessmentModule,
+    PlatformConfigModule,
   ],
   controllers: [AppController],
   providers: [AppService, TokenService, CryptoService],

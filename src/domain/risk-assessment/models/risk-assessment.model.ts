@@ -2,7 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { RiskLevel, RiskAssessmentStatus } from '../enums/risk-assessment.enum';
 
-class HazardResponse {
+class HazardEvaluation {
     @Prop({ type: Types.ObjectId, ref: 'Hazard', required: true })
     hazardId: Types.ObjectId;
 
@@ -12,11 +12,29 @@ class HazardResponse {
     @Prop({ required: true })
     answer: boolean;
 
+    @Prop({ required: true, min: 1, max: 5 })
+    initialSeverity: number;
+
+    @Prop({ required: true, min: 1, max: 5 })
+    initialLikelihood: number;
+
     @Prop({ required: true })
-    severityWeight: number;
+    initialRiskScore: number;
+
+    @Prop()
+    remediationMeasure?: string;
+
+    @Prop({ min: 1, max: 5 })
+    residualSeverity?: number;
+
+    @Prop({ min: 1, max: 5 })
+    residualLikelihood?: number;
+
+    @Prop()
+    residualRiskScore?: number;
 }
 
-const HazardResponseSchema = SchemaFactory.createForClass(HazardResponse);
+const HazardEvaluationSchema = SchemaFactory.createForClass(HazardEvaluation);
 
 @Schema()
 export class RiskAssessment {
@@ -31,20 +49,29 @@ export class RiskAssessment {
     @Prop({ required: true, type: String, enum: RiskAssessmentStatus, default: RiskAssessmentStatus.SKIPPED })
     status: RiskAssessmentStatus;
 
-    @Prop({ type: [HazardResponseSchema], default: [] })
-    responses: HazardResponse[];
+    @Prop({ type: [HazardEvaluationSchema], default: [] })
+    evaluations: HazardEvaluation[];
 
     @Prop({ default: 0 })
-    overallRiskScore: number;
+    overallInitialRiskScore: number;
+
+    @Prop({ default: 0 })
+    overallResidualRiskScore: number;
 
     @Prop({ type: String, enum: RiskLevel, default: RiskLevel.LOW })
-    riskLevel: RiskLevel;
+    maxInitialRiskLevel: RiskLevel;
+
+    @Prop({ type: String, enum: RiskLevel, default: RiskLevel.LOW })
+    maxResidualRiskLevel: RiskLevel;
 
     @Prop()
     completedAt: Date;
 
     @Prop()
     skippedAt: Date;
+
+    @Prop()
+    skipReason?: string;
 }
 
 export const RiskAssessmentSchema = SchemaFactory.createForClass(RiskAssessment);

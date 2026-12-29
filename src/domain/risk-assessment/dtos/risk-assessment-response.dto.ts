@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { RiskLevel, RiskAssessmentStatus } from '../enums/risk-assessment.enum';
 
-class HazardResponseDto {
+class HazardEvaluationDto {
     @ApiProperty()
     hazardId: string;
 
@@ -12,7 +12,25 @@ class HazardResponseDto {
     answer: boolean;
 
     @ApiProperty()
-    severityWeight: number;
+    initialSeverity: number;
+
+    @ApiProperty()
+    initialLikelihood: number;
+
+    @ApiProperty()
+    initialRiskScore: number;
+
+    @ApiPropertyOptional()
+    remediationMeasure?: string;
+
+    @ApiPropertyOptional()
+    residualSeverity?: number;
+
+    @ApiPropertyOptional()
+    residualLikelihood?: number;
+
+    @ApiPropertyOptional()
+    residualRiskScore?: number;
 }
 
 export class RiskAssessmentResponseDto {
@@ -28,20 +46,29 @@ export class RiskAssessmentResponseDto {
     @ApiProperty({ enum: RiskAssessmentStatus })
     status: RiskAssessmentStatus;
 
-    @ApiPropertyOptional({ type: [HazardResponseDto] })
-    responses?: HazardResponseDto[];
+    @ApiPropertyOptional({ type: [HazardEvaluationDto] })
+    evaluations?: HazardEvaluationDto[];
 
     @ApiProperty()
-    overallRiskScore: number;
+    overallInitialRiskScore: number;
+
+    @ApiProperty()
+    overallResidualRiskScore: number;
 
     @ApiProperty({ enum: RiskLevel })
-    riskLevel: RiskLevel;
+    maxInitialRiskLevel: RiskLevel;
+
+    @ApiProperty({ enum: RiskLevel })
+    maxResidualRiskLevel: RiskLevel;
 
     @ApiPropertyOptional()
     completedAt?: Date;
 
     @ApiPropertyOptional()
     skippedAt?: Date;
+
+    @ApiPropertyOptional()
+    skipReason?: string;
 }
 
 export class RiskSummaryDto {

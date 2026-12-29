@@ -22,6 +22,22 @@ export class Payment {
   @Prop({ type: Number, required: true })
   amount: number;
 
+  /** Management fee amount in minor units retained by the platform */
+  @Prop({ type: Number, default: 0 })
+  managementFeeAmount?: number;
+
+  /** Workmanship total amount in minor units from the quotation at payment time */
+  @Prop({ type: Number, default: 0 })
+  workmanshipAmount?: number;
+
+  /** Materials total amount in minor units from the quotation at payment time */
+  @Prop({ type: Number, default: 0 })
+  materialsAmount?: number;
+
+  /** Tools total amount in minor units from the quotation at payment time */
+  @Prop({ type: Number, default: 0 })
+  toolsAmount?: number;
+
   @Prop({ type: String, default: 'NGN' })
   currency?: string;
 

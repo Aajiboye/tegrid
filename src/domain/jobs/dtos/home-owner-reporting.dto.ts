@@ -112,4 +112,16 @@ export class HomeOwnerTransactionDetailDto extends HomeOwnerTransactionItemDto {
 
   @ApiPropertyOptional()
   total?: number;
+
+  @ApiPropertyOptional()
+  managementFee?: number;
+
+  @ApiPropertyOptional()
+  materialsCost?: number;
+
+  @ApiPropertyOptional()
+  toolsCost?: number;
+
+  @ApiPropertyOptional()
+  workmanshipCost?: number;
 }

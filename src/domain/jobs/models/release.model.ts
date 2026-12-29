@@ -26,6 +26,18 @@ export class Release {
   @Prop({ type: Number, required: true })
   amount: number;
 
+  /** Amount of this release that is for workmanship (before management fee deduction) */
+  @Prop({ type: Number, default: 0 })
+  workmanshipAmount?: number;
+
+  /** Amount of this release that is for materials */
+  @Prop({ type: Number, default: 0 })
+  materialsAmount?: number;
+
+  /** Amount of this release that is for tools */
+  @Prop({ type: Number, default: 0 })
+  toolsAmount?: number;
+
   @Prop({ type: String, default: 'NGN' })
   currency?: string;
 

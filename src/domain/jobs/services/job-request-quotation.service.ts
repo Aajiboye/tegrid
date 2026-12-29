@@ -420,7 +420,7 @@ export class JobRequestQuotationService {
       tradePerson: updated.tradePerson,
       eventType: 'QUOTE_SUBMITTED',
       notes: `Tradesperson submitted revision ${nextRevisionNumber}`,
-      metadata: { revisionNumber: nextRevisionNumber, changeReason: dto.changeReason, totalAmount },
+      metadata: { revisionNumber: nextRevisionNumber, changeReason: dto.changeReason, totalAmount: amounts.totalAmount },
     });
 
     return this.mapToResponse(updated);

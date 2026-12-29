@@ -153,6 +153,7 @@ export class TradePersonReportingService {
       + (quotation?.tools || []).reduce((sum: number, item: any) => sum + (item.vat || 0), 0);
     const total = quotation?.totalAmount || source.amount || 0;
     const deliveryFee = Math.max(total - subtotal - vat, 0);
+    const managementFee = quotation?.managementFeeAmount || source?.managementFeeAmount || 0;
 
     return {
       _id: source._id.toString(),
@@ -176,6 +177,10 @@ export class TradePersonReportingService {
       deliveryFee,
       vat,
       total,
+      managementFee,
+      materialsCost: materialsSubtotal,
+      toolsCost: toolsSubtotal,
+      workmanshipCost: workmanshipSubtotal,
     };
   }
 

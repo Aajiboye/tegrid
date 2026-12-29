@@ -50,6 +50,7 @@ import { TradePersonReportingService } from './services/trade-person-reporting.s
 import { HomeOwnerReportingController } from './controllers/home-owner-reporting.controller';
 import { HomeOwnerReportingService } from './services/home-owner-reporting.service';
 import { SettingsModule } from '../settings/settings.module';
+import { PlatformConfigModule } from '../platform-config/platform-config.module';
 
 @Module({
     imports: [
@@ -75,6 +76,7 @@ import { SettingsModule } from '../settings/settings.module';
         NotificationsModule,
         SettingsModule,
         forwardRef(() => RiskAssessmentModule),
+        PlatformConfigModule,
     ],
     providers: [
         JobTypeRepository,

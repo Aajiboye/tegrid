@@ -35,6 +35,7 @@ import { TradePersonProfileRepository } from '../../identity/repositories/trade-
 import { NotificationService } from '../../notifications/services/notification.service';
 import { UserType } from '../../identity/enums/user-types.enum';
 import { SettingsCheckerService } from 'src/domain/settings/services/settings-checker.service';
+import { PlatformConfigService } from 'src/domain/platform-config/services/platform-config.service';
 
 @Injectable()
 export class JobRequestQuotationService {
@@ -55,6 +56,7 @@ export class JobRequestQuotationService {
     private readonly notificationService: NotificationService,
     private readonly configService: ConfigService,
     private readonly settingsChecker: SettingsCheckerService,
+    private readonly platformConfigService: PlatformConfigService,
   ) {}
 
   private mapTradePerson(tradePerson: any): { _id: string; userName?: string; email?: string; profileAvatar?: string } | null {
@@ -70,7 +72,12 @@ export class JobRequestQuotationService {
     };
   }
 
-  private calculateTotalAmount(dto: { materials?: any[]; tools?: any[]; workmanships?: any[] }): number {
+  private calculateAmounts(dto: { materials?: any[]; tools?: any[]; workmanships?: any[] }): {
+    totalAmount: number;
+    materialsTotal: number;
+    toolsTotal: number;
+    workmanshipTotal: number;
+  } {
     const lineTotal = (item: any) => {
       const quantity = item.quantity || 1;
       const unitPrice = item.unitPrice || 0;
@@ -82,7 +89,17 @@ export class JobRequestQuotationService {
     const toolsTotal = (dto.tools || []).reduce((sum, item) => sum + lineTotal(item), 0);
     const workmanshipTotal = (dto.workmanships || []).reduce((sum, item) => sum + (item.price || 0), 0);
 
-    return materialsTotal + toolsTotal + workmanshipTotal;
+    return {
+      totalAmount: materialsTotal + toolsTotal + workmanshipTotal,
+      materialsTotal,
+      toolsTotal,
+      workmanshipTotal,
+    };
+  }
+
+  private async calculateManagementFeeAmount(workmanshipTotal: number): Promise<number> {
+    const managementFeeRate = await this.platformConfigService.getManagementFeeRate();
+    return Math.round(workmanshipTotal * (managementFeeRate / 100));
   }
 
   private mapToDto(doc: any): JobRequestQuotationResponseDto {
@@ -97,6 +114,11 @@ export class JobRequestQuotationService {
       reviewStatus: doc.reviewStatus || 'PENDING',
       rejectionReason: doc.rejectionReason || undefined,
       totalAmount: doc.totalAmount || 0,
+      workmanshipTotal: doc.workmanshipTotal || 0,
+      materialsTotal: doc.materialsTotal || 0,
+      toolsTotal: doc.toolsTotal || 0,
+      managementFeeRate: doc.managementFeeRate != null ? doc.managementFeeRate : 7.5,
+      managementFeeAmount: doc.managementFeeAmount || 0,
       currentRevisionNumber: doc.currentRevisionNumber || 0,
       events: [],
       createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : undefined,
@@ -129,6 +151,7 @@ export class JobRequestQuotationService {
       homeOwner: doc.homeOwner.toString(),
       tradePerson: doc.tradePerson.toString(),
       amount: doc.amount,
+      managementFeeAmount: doc.managementFeeAmount || 0,
       currency: doc.currency || 'NGN',
       status: doc.status,
       paystackReference: doc.paystackReference,
@@ -146,6 +169,9 @@ export class JobRequestQuotationService {
       tradePerson: doc.tradePerson.toString(),
       releaseType: doc.releaseType,
       amount: doc.amount,
+      workmanshipAmount: doc.workmanshipAmount || 0,
+      materialsAmount: doc.materialsAmount || 0,
+      toolsAmount: doc.toolsAmount || 0,
       currency: doc.currency || 'NGN',
       status: doc.status,
       paystackTransferReference: doc.paystackTransferReference || undefined,
@@ -228,7 +254,9 @@ export class JobRequestQuotationService {
     if (blockingQuotation) throw new BadRequestException('You have already submitted a quotation for this job request');
 
     const quoteId = await this.generateQuoteId();
-    const totalAmount = this.calculateTotalAmount(dto);
+    const amounts = this.calculateAmounts(dto);
+    const managementFeeRate = await this.platformConfigService.getManagementFeeRate();
+    const managementFeeAmount = await this.calculateManagementFeeAmount(amounts.workmanshipTotal);
 
     const doc = await this.quotationRepo.create({
       jobRequest: new Types.ObjectId(jobRequestId),
@@ -237,7 +265,12 @@ export class JobRequestQuotationService {
       materials: dto.materials,
       tools: dto.tools,
       workmanships: dto.workmanships,
-      totalAmount,
+      totalAmount: amounts.totalAmount,
+      workmanshipTotal: amounts.workmanshipTotal,
+      materialsTotal: amounts.materialsTotal,
+      toolsTotal: amounts.toolsTotal,
+      managementFeeRate,
+      managementFeeAmount,
       currentRevisionNumber: 0,
       reviewStatus: 'IN_ADMIN_REVIEW',
     });
@@ -248,7 +281,7 @@ export class JobRequestQuotationService {
       tradePerson: new Types.ObjectId(tradePersonId),
       eventType: 'QUOTE_SUBMITTED',
       notes: 'Tradesperson submitted a quotation',
-      metadata: { totalAmount },
+      metadata: { totalAmount: amounts.totalAmount, workmanshipTotal: amounts.workmanshipTotal, managementFeeAmount },
     });
 
     await this.jobRequestRepo.update(jobRequestId, {
@@ -314,7 +347,15 @@ export class JobRequestQuotationService {
     if (dto.materials !== undefined) payload.materials = dto.materials;
     if (dto.tools !== undefined) payload.tools = dto.tools;
     if (dto.workmanships !== undefined) payload.workmanships = dto.workmanships;
-    payload.totalAmount = this.calculateTotalAmount(payload);
+    const amounts = this.calculateAmounts(payload);
+    payload.totalAmount = amounts.totalAmount;
+    payload.materialsTotal = amounts.materialsTotal;
+    payload.toolsTotal = amounts.toolsTotal;
+    payload.workmanshipTotal = amounts.workmanshipTotal;
+
+    if (dto.workmanships !== undefined) {
+      payload.managementFeeAmount = await this.calculateManagementFeeAmount(amounts.workmanshipTotal);
+    }
 
     const updated = await this.quotationRepo.update(doc._id.toString(), payload);
     return this.mapToDto(updated);
@@ -339,7 +380,8 @@ export class JobRequestQuotationService {
     }
 
     const nextRevisionNumber = (doc.currentRevisionNumber || 0) + 1;
-    const totalAmount = this.calculateTotalAmount(dto);
+    const amounts = this.calculateAmounts(dto);
+    const managementFeeAmount = await this.calculateManagementFeeAmount(amounts.workmanshipTotal);
 
     await this.revisionRepo.create({
       quotation: doc._id,
@@ -350,6 +392,11 @@ export class JobRequestQuotationService {
       tools: doc.tools,
       workmanships: doc.workmanships,
       totalAmount: doc.totalAmount,
+      workmanshipTotal: doc.workmanshipTotal || 0,
+      materialsTotal: doc.materialsTotal || 0,
+      toolsTotal: doc.toolsTotal || 0,
+      managementFeeRate: doc.managementFeeRate || 7.5,
+      managementFeeAmount: doc.managementFeeAmount || 0,
       changeReason: dto.changeReason,
     });
 
@@ -357,7 +404,11 @@ export class JobRequestQuotationService {
       materials: dto.materials,
       tools: dto.tools,
       workmanships: dto.workmanships,
-      totalAmount,
+      totalAmount: amounts.totalAmount,
+      workmanshipTotal: amounts.workmanshipTotal,
+      materialsTotal: amounts.materialsTotal,
+      toolsTotal: amounts.toolsTotal,
+      managementFeeAmount,
       reviewStatus: 'IN_ADMIN_REVIEW',
       currentRevisionNumber: nextRevisionNumber,
       rejectionReason: null,
@@ -635,6 +686,10 @@ export class JobRequestQuotationService {
       homeOwner: new Types.ObjectId(homeOwnerId),
       tradePerson: doc.tradePerson,
       amount: doc.totalAmount || 0,
+      managementFeeAmount: doc.managementFeeAmount || 0,
+      workmanshipAmount: doc.workmanshipTotal || 0,
+      materialsAmount: doc.materialsTotal || 0,
+      toolsAmount: doc.toolsTotal || 0,
       currency: jobRequest.currency || 'NGN',
       status: 'PENDING',
       paystackReference: reference,
@@ -823,17 +878,45 @@ export class JobRequestQuotationService {
       );
     }
 
-    const releasePercentage = this.configService.get<number>('payment.upfrontReleasePercentage') || 50;
+    // Read breakdown from the payment/quotation for the new split logic
+    const materialsTotal = payment.materialsAmount || quotation.materialsTotal || 0;
+    const toolsTotal = payment.toolsAmount || quotation.toolsTotal || 0;
+    const workmanshipTotal = payment.workmanshipAmount || quotation.workmanshipTotal || 0;
+    const managementFeeAmount = payment.managementFeeAmount || quotation.managementFeeAmount || 0;
+
+    const upfrontWorkmanshipReleasePct = this.configService.get<number>('payment.upfrontWorkmanshipReleasePercentage') || 50;
+
     let releaseAmount: number;
+    let workmanshipAmount = 0;
+    let materialsAmount = 0;
+    let toolsAmount = 0;
+
     if (releaseType === 'INITIAL') {
-      releaseAmount = Math.round(payment.amount * (releasePercentage / 100));
+      // Initial release: full materials + full tools + (workmanship × upfrontWorkmanshipRelease%)
+      const initialWorkmanship = Math.round(workmanshipTotal * (upfrontWorkmanshipReleasePct / 100));
+      releaseAmount = materialsTotal + toolsTotal + initialWorkmanship;
+      workmanshipAmount = initialWorkmanship;
+      materialsAmount = materialsTotal;
+      toolsAmount = toolsTotal;
     } else {
       const initialRelease = await this.releaseRepo.findSuccessfulByPaymentIdAndType(
         payment._id.toString(),
         'INITIAL',
       );
-      const alreadyReleased = initialRelease?.amount || 0;
-      releaseAmount = payment.amount - alreadyReleased;
+      // Balance release = workmanship - already released workmanship - management fee
+      const initialWorkmanshipReleased = initialRelease?.workmanshipAmount || 0;
+      releaseAmount = workmanshipTotal - initialWorkmanshipReleased - managementFeeAmount;
+      workmanshipAmount = releaseAmount; // This is all workmanship balance
+      materialsAmount = 0;
+      toolsAmount = 0;
+    }
+
+    // Ensure release amount is not negative or zero
+    if (releaseAmount <= 0) {
+      throw new BadRequestException(
+        `No payment remaining to release for ${releaseType.toLowerCase()} release. ` +
+        `Workmanship: ${workmanshipTotal}, Management fee: ${managementFeeAmount}`,
+      );
     }
 
     const transferReference = `TEG-RELEASE-${randomUUID()}`;
@@ -855,6 +938,9 @@ export class JobRequestQuotationService {
       tradePerson: quotation.tradePerson,
       releaseType,
       amount: releaseAmount,
+      workmanshipAmount,
+      materialsAmount,
+      toolsAmount,
       currency: payment.currency || 'NGN',
       status: 'SUCCESS',
       paystackTransferReference: transfer.transfer_code,

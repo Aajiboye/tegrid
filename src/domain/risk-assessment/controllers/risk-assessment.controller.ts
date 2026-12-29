@@ -16,6 +16,7 @@ import { user } from 'src/decorators/user.decorator';
 import { adaptResponse } from 'src/shared/adapters/response.adapter';
 import { RiskAssessmentService } from '../services/risk-assessment.service';
 import { EvaluateRiskDto } from '../dtos/evaluate-risk.dto';
+import { SkipRiskDto } from '../dtos/skip-risk.dto';
 import { PageOptions } from 'src/shared/dtos/pagination';
 
 @ApiTags('Risk Assessment')
@@ -53,7 +54,7 @@ export class RiskAssessmentController {
     @Post('jobs/:jobId/evaluate')
     @UseGuards(UserTypeGuard)
     @RequireUserType([UserType.TRADESPERSON])
-    @ApiOperation({ summary: 'Submit risk evaluation responses for a job' })
+    @ApiOperation({ summary: 'Submit or re-evaluate risk assessment for a job' })
     async evaluate(
         @Param('jobId') jobId: string,
         @Body() dto: EvaluateRiskDto,
@@ -69,9 +70,10 @@ export class RiskAssessmentController {
     @ApiOperation({ summary: 'Skip risk evaluation (indemnification will be voided)' })
     async skip(
         @Param('jobId') jobId: string,
+        @Body() dto: SkipRiskDto,
         @user() user: any,
     ) {
-        const result = await this.riskAssessmentService.skip(jobId, user._id);
+        const result = await this.riskAssessmentService.skip(jobId, user._id, dto);
         return adaptResponse(result, 'Risk assessment skipped. Indemnification is voided for this job.');
     }
 

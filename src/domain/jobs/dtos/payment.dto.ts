@@ -37,6 +37,9 @@ export class PaymentResponseDto {
   @ApiProperty({ example: 1050000 })
   amount: number;
 
+  @ApiPropertyOptional({ example: 37500 })
+  managementFeeAmount?: number;
+
   @ApiProperty({ example: 'NGN' })
   currency: string;
 
@@ -86,6 +89,15 @@ export class ReleaseResponseDto {
 
   @ApiProperty({ example: 500000 })
   amount: number;
+
+  @ApiPropertyOptional({ example: 250000 })
+  workmanshipAmount?: number;
+
+  @ApiPropertyOptional({ example: 200000 })
+  materialsAmount?: number;
+
+  @ApiPropertyOptional({ example: 50000 })
+  toolsAmount?: number;
 
   @ApiProperty({ example: 'NGN' })
   currency: string;

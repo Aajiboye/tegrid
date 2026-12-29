@@ -1,6 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
-import { HazardType } from '../enums/risk-assessment.enum';
+import { HazardType, HazardRiskCategory } from '../enums/risk-assessment.enum';
 
 @Schema()
 export class Hazard {
@@ -12,10 +12,13 @@ export class Hazard {
     @Prop({ default: '' })
     description: string;
 
+    @Prop({ required: true, enum: HazardRiskCategory, type: String })
+    riskCategory: HazardRiskCategory;
+
     @Prop({ required: true, enum: HazardType, type: String })
     hazardType: HazardType;
 
-    @Prop({ required: true, min: 1, max: 10 })
+    @Prop({ required: true, min: 1, max: 5 })
     severityWeight: number;
 
     @Prop({ type: [{ type: Types.ObjectId, ref: 'JobType' }], default: [] })

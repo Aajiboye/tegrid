@@ -32,6 +32,26 @@ export class QuotationRevision {
   @Prop({ type: Number, default: 0 })
   totalAmount?: number;
 
+  /** Sum of all workmanship line items (in minor units) at the time of this revision */
+  @Prop({ type: Number, default: 0 })
+  workmanshipTotal?: number;
+
+  /** Sum of all materials (qty * unitPrice + vat) in minor units at revision time */
+  @Prop({ type: Number, default: 0 })
+  materialsTotal?: number;
+
+  /** Sum of all tools (qty * unitPrice + vat) in minor units at revision time */
+  @Prop({ type: Number, default: 0 })
+  toolsTotal?: number;
+
+  /** Management fee rate at revision time */
+  @Prop({ type: Number, default: 7.5 })
+  managementFeeRate?: number;
+
+  /** Management fee amount in minor units at revision time */
+  @Prop({ type: Number, default: 0 })
+  managementFeeAmount?: number;
+
   @Prop({ type: String, default: null })
   changeReason?: string;
 }

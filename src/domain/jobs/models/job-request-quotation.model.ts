@@ -45,6 +45,33 @@ export class JobRequestQuotation {
   @Prop({ type: Number, default: 0 })
   totalAmount?: number;
 
+  /** Sum of all workmanship line items (in minor units) */
+  @Prop({ type: Number, default: 0 })
+  workmanshipTotal?: number;
+
+  /** Sum of all materials (qty * unitPrice + vat) in minor units */
+  @Prop({ type: Number, default: 0 })
+  materialsTotal?: number;
+
+  /** Sum of all tools (qty * unitPrice + vat) in minor units */
+  @Prop({ type: Number, default: 0 })
+  toolsTotal?: number;
+
+  /**
+   * Management fee rate at the time this quotation was created/submitted.
+   * Stored as a percentage (e.g., 7.5 = 7.5%).
+   */
+  @Prop({ type: Number, default: 7.5 })
+  managementFeeRate?: number;
+
+  /**
+   * Management fee amount in minor units.
+   * Calculated as workmanshipTotal * (managementFeeRate / 100).
+   * This is the platform's cut and is never released to the tradesperson.
+   */
+  @Prop({ type: Number, default: 0 })
+  managementFeeAmount?: number;
+
   @Prop({ type: Number, default: 0 })
   currentRevisionNumber?: number;
 

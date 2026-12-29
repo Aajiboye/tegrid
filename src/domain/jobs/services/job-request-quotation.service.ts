@@ -1189,7 +1189,7 @@ export class JobRequestQuotationService {
       throw new NotFoundException('Job request not found');
     }
 
-    const quotation = await this.quotationRepo.findPaidByJobRequestId(jobRequestId);
+    const quotation = await this.quotationRepo.findByJobRequestId(jobRequestId);
     if (!quotation || quotation.tradePerson._id.toString() !== tradePersonId) {
       throw new ForbiddenException('Only the assigned tradesperson can request job completion');
     }

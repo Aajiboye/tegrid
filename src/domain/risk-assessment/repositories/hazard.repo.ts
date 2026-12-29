@@ -33,6 +33,7 @@ export class HazardRepository {
 
     async findByJobType(jobTypeId: string | Types.ObjectId | null): Promise<Hazard[]> {
         const query: any = { isActive: true };
+
         if (jobTypeId) {
             query.$or = [
                 { jobTypes: new Types.ObjectId(jobTypeId) },
@@ -41,6 +42,7 @@ export class HazardRepository {
         } else {
             query.jobTypes = { $size: 0 };
         }
+
         return this.hazardModel.find(query).populate('jobTypes').sort({ severityWeight: -1 }).lean();
     }
 

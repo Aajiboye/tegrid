@@ -72,7 +72,9 @@ export class RiskAssessmentService {
                 residualLikelihood: r.residualLikelihood,
                 residualRiskScore,
             };
+            return response;
         });
+
 
         // Compute overall scores and max risk levels
         const overallInitialRiskScore = evaluations.reduce(
@@ -173,10 +175,10 @@ export class RiskAssessmentService {
         if (!assessment) {
             throw new NotFoundException('No risk assessment found for this job');
         }
-
+console.log('User Type:', userType, 'User ID:', userId, 'Assessment Trade Person ID:', assessment.tradePerson.toString());
         // Trade person can only view their own assessments
-        if (userType === 'TRADES_PERSON' || userType === 'TRADESPERSON') {
-            if (assessment.tradePerson.toString() !== userId) {
+        if (userType === 'TRADESPERSON') {
+            if (assessment.tradePerson._id.toString() !== userId) {
                 throw new ForbiddenException('You can only view your own risk assessments');
             }
         }

@@ -46,6 +46,7 @@ export class JobsService {
       jobType: it.jobType,
       createdBy: it.createdBy,
       tradespersonId: it.tradespersonId ? it.tradespersonId.toString() : undefined,
+      codeVerified: !!it.codeVerified,
       createdAt: it.createdAt ? new Date(it.createdAt).toISOString() : undefined,
       status: it.status,
     };
@@ -329,7 +330,6 @@ export class JobsService {
         query['$or'] = [privateAssignedFilter];
       }
     } else {
-      query['visibility'] = 'PUBLIC';
       query['createdBy'] = new Types.ObjectId(user._id);
     }
 

@@ -14,6 +14,11 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserType } from '../enums/user-types.enum';
 import { JobType } from 'src/domain/jobs/models/job-type.model';
 
+export enum FirebaseAuthClient {
+  GOOGLE = 'google',
+  APPLE = 'apple',
+}
+
 export class LoginPayload {
   @IsNotEmpty()
   @ApiProperty({ example: 'user@example.com or +2348012345678' })
@@ -187,13 +192,22 @@ export class UserNameExistenceResponse {
 export class FirebaseTokenDto {
   @IsString()
   @IsNotEmpty()
-  @ApiProperty({ description: 'Firebase ID token' })
+  @ApiProperty({ description: 'Identity token from selected client provider' })
   idToken: string;
 
   @IsEnum(UserType)
   @IsNotEmpty()
   @ApiProperty({ enum: Object.values(UserType), description: 'User type: HOME_OWNER or TRADES_PERSON' })
   userType: UserType;
+
+  @IsOptional()
+  @IsEnum(FirebaseAuthClient)
+  @ApiPropertyOptional({
+    enum: Object.values(FirebaseAuthClient),
+    description: 'Auth provider client',
+    default: FirebaseAuthClient.GOOGLE,
+  })
+  client?: FirebaseAuthClient;
 }
 
 export class AuthProfileResponseDto {

@@ -1190,7 +1190,7 @@ export class JobRequestQuotationService {
     }
 
     const quotation = await this.quotationRepo.findPaidByJobRequestId(jobRequestId);
-    if (!quotation || quotation.tradePerson.toString() !== tradePersonId) {
+    if (!quotation || quotation.tradePerson._id.toString() !== tradePersonId) {
       throw new ForbiddenException('Only the assigned tradesperson can request job completion');
     }
 

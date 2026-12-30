@@ -68,7 +68,7 @@ export class PaystackWalletProvider implements IWalletProvider {
             return {
                 accountName: 'John Doe',
                 accountNumber: accountNumber,
-                bankCode: 'Mock Bank',
+                bankCode: bankCode,
             };
         }
 

@@ -265,7 +265,7 @@ export class JobRequestQuotationService {
       materials: dto.materials,
       tools: dto.tools,
       workmanships: dto.workmanships,
-      totalAmount: amounts.totalAmount,
+      totalAmount: amounts.totalAmount + managementFeeAmount,
       workmanshipTotal: amounts.workmanshipTotal,
       materialsTotal: amounts.materialsTotal,
       toolsTotal: amounts.toolsTotal,
@@ -281,7 +281,7 @@ export class JobRequestQuotationService {
       tradePerson: new Types.ObjectId(tradePersonId),
       eventType: 'QUOTE_SUBMITTED',
       notes: 'Tradesperson submitted a quotation',
-      metadata: { totalAmount: amounts.totalAmount, workmanshipTotal: amounts.workmanshipTotal, managementFeeAmount },
+      metadata: { totalAmount: amounts.totalAmount+managementFeeAmount, workmanshipTotal: amounts.workmanshipTotal, managementFeeAmount },
     });
 
     await this.jobRequestRepo.update(jobRequestId, {
@@ -348,7 +348,6 @@ export class JobRequestQuotationService {
     if (dto.tools !== undefined) payload.tools = dto.tools;
     if (dto.workmanships !== undefined) payload.workmanships = dto.workmanships;
     const amounts = this.calculateAmounts(payload);
-    payload.totalAmount = amounts.totalAmount;
     payload.materialsTotal = amounts.materialsTotal;
     payload.toolsTotal = amounts.toolsTotal;
     payload.workmanshipTotal = amounts.workmanshipTotal;
@@ -356,7 +355,8 @@ export class JobRequestQuotationService {
     if (dto.workmanships !== undefined) {
       payload.managementFeeAmount = await this.calculateManagementFeeAmount(amounts.workmanshipTotal);
     }
-
+    payload.totalAmount = amounts.totalAmount + (payload.managementFeeAmount || 0);
+    
     const updated = await this.quotationRepo.update(doc._id.toString(), payload);
     return this.mapToDto(updated);
   }
@@ -391,7 +391,7 @@ export class JobRequestQuotationService {
       materials: doc.materials,
       tools: doc.tools,
       workmanships: doc.workmanships,
-      totalAmount: doc.totalAmount,
+      totalAmount: doc.totalAmount + managementFeeAmount,
       workmanshipTotal: doc.workmanshipTotal || 0,
       materialsTotal: doc.materialsTotal || 0,
       toolsTotal: doc.toolsTotal || 0,
@@ -404,7 +404,7 @@ export class JobRequestQuotationService {
       materials: dto.materials,
       tools: dto.tools,
       workmanships: dto.workmanships,
-      totalAmount: amounts.totalAmount,
+      totalAmount: amounts.totalAmount + managementFeeAmount,
       workmanshipTotal: amounts.workmanshipTotal,
       materialsTotal: amounts.materialsTotal,
       toolsTotal: amounts.toolsTotal,
@@ -420,7 +420,7 @@ export class JobRequestQuotationService {
       tradePerson: updated.tradePerson,
       eventType: 'QUOTE_SUBMITTED',
       notes: `Tradesperson submitted revision ${nextRevisionNumber}`,
-      metadata: { revisionNumber: nextRevisionNumber, changeReason: dto.changeReason, totalAmount: amounts.totalAmount },
+      metadata: { revisionNumber: nextRevisionNumber, changeReason: dto.changeReason, totalAmount: amounts.totalAmount + managementFeeAmount },
     });
 
     return this.mapToResponse(updated);
@@ -824,12 +824,6 @@ export class JobRequestQuotationService {
       throw new NotFoundException('Job request not found');
     }
 
-    if (releaseType === 'INITIAL') {
-      if (!jobRequest.jobCompletedAt || !jobRequest.jobCompletedBy) {
-        throw new BadRequestException('Initial release requires the homeowner to mark the job as completed');
-      }
-    }
-
     if (releaseType === 'BALANCE') {
       const initialRelease = await this.releaseRepo.findSuccessfulByPaymentIdAndType(
         payment._id.toString(),
@@ -860,7 +854,6 @@ export class JobRequestQuotationService {
     if (!bankAccount) {
       throw new BadRequestException('Tradesperson has no onboarded bank account');
     }
-
     let recipientCode = bankAccount.paystackRecipientCode;
     if (!recipientCode) {
       const recipient = await this.paystackProvider.createTransferRecipient(

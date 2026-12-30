@@ -171,7 +171,7 @@ export class JobsService {
     }
 
     if(dto.preferredDate < new Date().toISOString()) {
-      throw new BadRequestException('preferredDate cannot be in the past');
+      throw new BadRequestException('preferredDate cannot be in the past or same day');
     }
 
     const payload: any = {

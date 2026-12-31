@@ -9,18 +9,31 @@ export class OneSignalPushProvider implements IPushProvider {
   private appId: string;
   private apiKey: string;
   private apiUrl = 'https://onesignal.com/api/v1/notifications';
+  private appIdTradeExpertApp: string;
+  private apiKeyTradeExpertApp: string;
+  private appIdTradeResidentApp: string;
+  private apiKeyTradeResidentApp: string;
 
   constructor() {
-    this.appId = process.env.ONESIGNAL_APP_ID || '';
-    this.apiKey = process.env.ONESIGNAL_API_KEY || '';
+    this.appIdTradeExpertApp = process.env.ONESIGNAL_TRADE_EXPERT_APP_ID || '';
+    this.apiKeyTradeExpertApp = process.env.ONESIGNAL_TRADE_EXPERT_API_KEY || '';
+    this.appIdTradeResidentApp = process.env.ONESIGNAL_TRADE_RESIDENT_APP_ID || '';
+    this.apiKeyTradeResidentApp = process.env.ONESIGNAL_TRADE_RESIDENT_API_KEY || '';
   }
 
-  private hasConfig() {
+  private hasConfig(appName?: string): boolean {
+    if (appName === 'tradePerson') {
+      this.appId = this.appIdTradeExpertApp;
+      this.apiKey = this.apiKeyTradeExpertApp;
+    } else if (appName === 'tradeResident') {
+      this.appId = this.appIdTradeResidentApp;
+      this.apiKey = this.apiKeyTradeResidentApp;
+    }
     return !!this.appId && !!this.apiKey;
   }
 
-  async sendToDeviceIds(deviceIds: string[], notification: PushNotification): Promise<any> {
-    if (!this.hasConfig()) {
+  async sendToDeviceIds(deviceIds: string[], notification: PushNotification, appName?: string): Promise<any> {
+    if (!this.hasConfig(appName)) {
       this.logger.warn('OneSignal not configured; skipping push send');
       return;
     }

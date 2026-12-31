@@ -37,6 +37,7 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
         private readonly reviewRepo: ReviewRepository,
         private readonly jobRequestRepo: JobRequestRepository,
         private readonly tradePersonUserRepo: TradePersonUserRepository,
+        private readonly eventEmitter: EventEmitter2,
         tokenRepo: TokenRepository,
         otpUtil: OTPUtilService,
         configService: ConfigService,
@@ -120,6 +121,17 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
         const profile = await this.ensureKycCompleted(profileId);
         const updated = await this.tradePersonKycRepo.approveById(profileId, adminUserId);
         await this.auditService.log('KYC_APPROVED', adminUserId, { profileId }, `Approved KYC for ${profileId}`);
+        // Emit KYC approved email
+        const user = await this.tradePersonUserRepo.findById(updated?.user?.toString() || profile.user.toString());
+        if (user?.email) {
+            this.eventEmitter.emit('Send.KycApproved', {
+                to: user.email,
+                name: user.userName || 'Valued Customer',
+                additionalMessage: 'You can now receive job offers and manage your services on TradeExpertsGrid.',
+                cta_url: `${this.configService.get<string>('frontEndLink') || 'https://www.tradeexpertsgrid.com'}/dashboard`,
+                cta_text: 'Go to Dashboard',
+            });
+        }
         return updated;
     }
 
@@ -129,6 +141,17 @@ export class TradePersonKycService extends BaseAuthService implements ITradePers
         if (!profile) throw new BadRequestException('KYC profile not found');
         const updated = await this.tradePersonKycRepo.rejectById(profileId, adminUserId, reason);
         await this.auditService.log('KYC_REJECTED', adminUserId, { profileId, reason }, `Rejected KYC for ${profileId}: ${reason}`);
+        // Emit KYC rejected email
+        const user = await this.tradePersonUserRepo.findById(updated?.user?.toString() || profile.user.toString());
+        if (user?.email) {
+            this.eventEmitter.emit('Send.KycRejected', {
+                to: user.email,
+                name: user.userName || 'Valued Customer',
+                rejectionReason: reason,
+                cta_url: `${this.configService.get<string>('frontEndLink') || 'https://www.tradeexpertsgrid.com'}/kyc`,
+                cta_text: 'Update KYC',
+            });
+        }
         return updated;
     }
 

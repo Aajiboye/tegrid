@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
 import { randomUUID } from 'crypto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CartRepository } from '../repositories/cart.repo';
 import { CartItemRepository } from '../repositories/cart-item.repo';
 import { OrderRepository } from '../repositories/order.repo';
@@ -38,6 +39,7 @@ export class CheckoutService {
     private readonly rentalService: RentalService,
     private readonly productService: ProductService,
     private readonly paystackProvider: PaystackWalletProvider,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async checkout(
@@ -160,7 +162,7 @@ export class CheckoutService {
       currency: cart.currency,
       status: 'PENDING',
       paystackReference: reference,
-      metadata: { cartId: cart._id!.toString() },
+      metadata: { cartId: cart._id!.toString(), userEmail, userName: userEmail.split('@')[0] || 'Valued Customer' },
     });
 
     await this.orderRepo.update(order._id!.toString(), { payment: payment._id });
@@ -224,6 +226,25 @@ export class CheckoutService {
 
       // Release cart stock, delete cart items, and mark cart as CONVERTED
       await this.releaseCartAndMarkConverted(payment);
+
+      // Emit order confirmation email event
+      const orderItems = await this.orderItemRepo.findByOrder(orderId);
+      const itemCount = orderItems.length;
+      const userEmail = payment.metadata?.userEmail || '';
+      const userName = payment.metadata?.userName || 'Valued Customer';
+      if (userEmail) {
+        this.eventEmitter.emit('Send.OrderConfirmation', {
+          to: userEmail,
+          name: userName,
+          orderNumber: updatedOrder.orderNumber,
+          itemCount,
+          subtotal: updatedOrder.subtotal,
+          deliveryFee: updatedOrder.deliveryFee,
+          totalAmount: updatedOrder.totalAmount,
+          currency: updatedOrder.currency,
+          orderUrl: `${this.configService.get<string>('frontEndLink') || 'https://www.tradeexpertsgrid.com'}/orders/${orderId}`,
+        });
+      }
 
       return { order: updatedOrder, payment: updatedPayment };
     }

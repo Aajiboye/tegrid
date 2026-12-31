@@ -1,11 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
 import { PaginatedResponse } from 'src/shared/dtos/pagination';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { OrderRepository, OrderListQuery } from '../repositories/order.repo';
 import { OrderItemRepository } from '../repositories/order-item.repo';
 import { DeliveryTrackingRepository } from '../repositories/delivery-tracking.repo';
 import { RentalReservationRepository } from '../repositories/rental-reservation.repo';
 import { ProductRepository } from '../repositories/product.repo';
+import { HomeOwnerRepository } from 'src/domain/identity/repositories/user.repo';
+import { TradePersonUserRepository } from 'src/domain/identity/repositories/trade-person-user.repo';
 import { Order } from '../models/order.model';
 import { OrderStatus } from '../enums/order-status.enum';
 import { OrderItem } from '../models/order-item.model';
@@ -28,6 +32,10 @@ export class OrderService {
     private readonly deliveryTrackingRepo: DeliveryTrackingRepository,
     private readonly rentalReservationRepo: RentalReservationRepository,
     private readonly productRepo: ProductRepository,
+    private readonly homeOwnerRepo: HomeOwnerRepository,
+    private readonly tradePersonUserRepo: TradePersonUserRepository,
+    private readonly configService: ConfigService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async findByUser(userId: string, userType: UserType, query: OrderQueryDto): Promise<PaginatedResponse<OrderResponseDto[]>> {
@@ -89,6 +97,22 @@ export class OrderService {
 
     if (dto.status === 'SHIPPED' && order.status === OrderStatus.PAID) {
       await this.orderRepo.updateStatus(orderId, OrderStatus.SHIPPED);
+
+      // Emit order shipped email
+      await this.emitUserEvent(order, 'Send.OrderShipped', {
+        orderNumber: order.orderNumber,
+        carrier: dto.carrier || '',
+        trackingNumber: dto.trackingNumber || '',
+        shippingAddress: [
+          order.shippingAddress.recipientName,
+          order.shippingAddress.addressLine1,
+          order.shippingAddress.addressLine2,
+          order.shippingAddress.city,
+          order.shippingAddress.state,
+          order.shippingAddress.country,
+        ].filter(Boolean).join(', '),
+        orderUrl: `${this.configService.get<string>('frontEndLink') || 'https://www.tradeexpertsgrid.com'}/orders/${orderId}`,
+      });
     }
 
     return this.mapTrackingToDto(tracking!);
@@ -110,6 +134,15 @@ export class OrderService {
     });
 
     await this.deliveryTrackingRepo.markDelivered(orderId, new Types.ObjectId(adminId));
+
+    // Emit order delivered email
+    const deliveredOrder = await this.orderRepo.findById(orderId);
+    await this.emitUserEvent(deliveredOrder, 'Send.OrderDelivered', {
+      orderNumber: deliveredOrder.orderNumber,
+      deliveredAt: new Date().toISOString(),
+      totalAmount: deliveredOrder.totalAmount,
+      currency: deliveredOrder.currency,
+    });
 
     return this.findByIdAdmin(orderId);
   }
@@ -253,6 +286,42 @@ export class OrderService {
       rentalDuration: item.rentalDuration ?? undefined,
       image: product.images?.[0],
     };
+  }
+
+  /**
+   * Look up the user's email and name and emit an email event.
+   */
+  private async emitUserEvent(order: Order, event: string, basePayload: Record<string, any>): Promise<void> {
+    try {
+      let email = '';
+      let name = 'Valued Customer';
+      const userId = order.user.toString();
+      const userType = order.userType;
+
+      if (userType === UserType.HomeOwner || userType === UserType.HomeOwner) {
+        const user = await this.homeOwnerRepo.findById(userId);
+        if (user) {
+          email = user.email;
+          name = user.userName || name;
+        }
+      } else {
+        const user = await this.tradePersonUserRepo.findById(userId);
+        if (user) {
+          email = user.email;
+          name = user.userName || name;
+        }
+      }
+
+      if (email) {
+        this.eventEmitter.emit(event, {
+          to: email,
+          name,
+          ...basePayload,
+        });
+      }
+    } catch (error) {
+      // Silently fail — email is non-critical
+    }
   }
 
   private mapTrackingToDto(tracking: any): DeliveryTrackingResponseDto {

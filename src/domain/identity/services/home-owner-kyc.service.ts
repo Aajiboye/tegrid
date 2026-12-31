@@ -2,6 +2,7 @@ import {
     BadRequestException,
     Injectable,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { HomeOwnerRepository } from '../repositories/user.repo';
 import { TokenRepository } from '../repositories/token.repo';
 import { HomeOwner } from '../models/home-owner-user.model';
@@ -29,6 +30,7 @@ export class HomeOwnerKycService extends BaseAuthService implements IHomeOwnerKy
         private readonly cryptoService: CryptoService,
         @Inject(IDENTITY_VERIFIER) private readonly identityVerifier: IIdentityVerifier,
         private readonly auditService: AuditService,
+        private readonly eventEmitter: EventEmitter2,
         tokenRepo: TokenRepository,
         otpUtil: OTPUtilService,
         configService: ConfigService,
@@ -89,6 +91,17 @@ export class HomeOwnerKycService extends BaseAuthService implements IHomeOwnerKy
         const profile = await this.ensureKycCompleted(profileId);
         const updated = await this.homeOwnerKycRepo.approveById(profileId, adminUserId);
         await this.auditService.log('KYC_APPROVED', adminUserId, { profileId }, `Approved KYC for ${profileId}`);
+        // Emit KYC approved email
+        const user = await this.userRepo.findById(updated?.user?.toString() || profile.user.toString());
+        if (user?.email) {
+            this.eventEmitter.emit('Send.KycApproved', {
+                to: user.email,
+                name: user.userName || 'Valued Customer',
+                additionalMessage: 'You can now access all features on TradeExpertsGrid.',
+                cta_url: `${this.configService.get<string>('frontEndLink') || 'https://www.tradeexpertsgrid.com'}/dashboard`,
+                cta_text: 'Go to Dashboard',
+            });
+        }
         return updated;
     }
 
@@ -98,6 +111,17 @@ export class HomeOwnerKycService extends BaseAuthService implements IHomeOwnerKy
         if (!profile) throw new BadRequestException('KYC profile not found');
         const updated = await this.homeOwnerKycRepo.rejectById(profileId, adminUserId, reason);
         await this.auditService.log('KYC_REJECTED', adminUserId, { profileId, reason }, `Rejected KYC for ${profileId}: ${reason}`);
+        // Emit KYC rejected email
+        const user = await this.userRepo.findById(updated?.user?.toString() || profile.user.toString());
+        if (user?.email) {
+            this.eventEmitter.emit('Send.KycRejected', {
+                to: user.email,
+                name: user.userName || 'Valued Customer',
+                rejectionReason: reason,
+                cta_url: `${this.configService.get<string>('frontEndLink') || 'https://www.tradeexpertsgrid.com'}/kyc`,
+                cta_text: 'Update KYC',
+            });
+        }
         return updated;
     }
 

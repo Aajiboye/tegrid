@@ -146,6 +146,7 @@ import { StorePayment, StorePaymentSchema } from '../store/models/store-payment.
   ],
   exports: [
     HomeOwnerRepository,
+    TradePersonUserRepository,
     TokenRepository,
     HomeOwnerKycService,
     HomeOwnerKycRepository,

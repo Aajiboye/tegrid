@@ -35,4 +35,8 @@ export class DeviceTokenRepository {
   async deactivateToken(token: string): Promise<void> {
     await this.model.updateOne({ token }, { $set: { isActive: false } });
   }
+
+  async findByToken(token: string): Promise<DeviceToken | null> {
+    return this.model.findOne({ token }).lean();
+  }
 }

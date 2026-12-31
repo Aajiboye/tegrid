@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Types } from 'mongoose';
 import { PaginatedResponse } from 'src/shared/dtos/pagination';
@@ -82,6 +82,12 @@ export class NotificationService {
     provider = 'onesignal',
     platform?: string,
   ) {
+
+    const existingToken = await this.deviceTokenRepo.findByToken(token);
+    if (existingToken && existingToken.userId.toString() !== userId) {
+      throw new ConflictException('This device token is already registered to another user');
+    }
+    
     const doc = await this.deviceTokenRepo.register({
       userId: new Types.ObjectId(userId),
       userType,
@@ -89,6 +95,7 @@ export class NotificationService {
       provider,
       platform,
     });
+
     return {
       _id: doc._id.toString(),
       userId: doc.userId.toString(),

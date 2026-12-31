@@ -1,7 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { RiskLevel, RiskAssessmentStatus } from '../enums/risk-assessment.enum';
+import _ from 'mongoose-paginate-v2';
+import { FirebaseInstallationsError } from 'firebase-admin/lib/utils/error';
 
+@Schema({ _id: false })
 class HazardEvaluation {
     @Prop({ type: Types.ObjectId, ref: 'Hazard', required: true })
     hazardId: Types.ObjectId;

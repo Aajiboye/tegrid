@@ -72,7 +72,6 @@ export class RiskAssessmentService {
                 residualLikelihood: r.residualLikelihood,
                 residualRiskScore,
             };
-            return response;
         });
 
 

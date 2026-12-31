@@ -10,6 +10,7 @@ export interface IPushProvider {
   sendToDeviceIds(
     deviceIds: string[],
     notification: PushNotification,
+    appName?: string,
   ): Promise<any>;
 }
 

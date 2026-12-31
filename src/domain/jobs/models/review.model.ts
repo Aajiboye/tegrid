@@ -19,6 +19,21 @@ export class Review {
 
   @Prop({ type: String, default: null })
   comment?: string;
+
+  @Prop({ type: Boolean, default: false })
+  isHidden?: boolean;
+
+  @Prop()
+  hiddenAt?: Date;
+
+  @Prop({ type: Types.ObjectId, ref: 'Admin', default: null })
+  hiddenBy?: Types.ObjectId | null;
+
+  @Prop()
+  createdAt?: Date;
+
+  @Prop()
+  updatedAt?: Date;
 }
 
 export const ReviewSchema = SchemaFactory.createForClass(Review);

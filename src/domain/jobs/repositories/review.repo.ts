@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
-import { Review } from '../models/review.model';
+import { Injectable } from "@nestjs/common";
+import { InjectModel } from "@nestjs/mongoose";
+import { FilterQuery, Model, Types } from "mongoose";
+import { Review } from "../models/review.model";
 
 @Injectable()
 export class ReviewRepository {
@@ -39,8 +39,28 @@ export class ReviewRepository {
   async getAverageRating(tradePersonId: string): Promise<number> {
     const result = await this.model.aggregate([
       { $match: { tradePerson: new Types.ObjectId(tradePersonId) } },
-      { $group: { _id: null, averageRating: { $avg: '$rating' } } },
+      { $group: { _id: null, averageRating: { $avg: "$rating" } } },
     ]);
     return result[0]?.averageRating || 0;
+  }
+
+  async findAllPaginated(
+    filter: FilterQuery<Review>,
+    page: number,
+    size: number,
+  ): Promise<{ data: Review[]; total: number }> {
+    const [data, total] = await Promise.all([
+      this.model.find(filter).sort({ createdAt: -1 }).skip((page - 1) * size).limit(size).lean(),
+      this.model.countDocuments(filter),
+    ]);
+    return { data, total };
+  }
+
+  async updateById(id: string, update: Partial<Review>): Promise<Review | null> {
+    return this.model.findByIdAndUpdate(id, update, { new: true }).lean();
+  }
+
+  async deleteById(id: string): Promise<Review | null> {
+    return this.model.findByIdAndDelete(id).lean();
   }
 }

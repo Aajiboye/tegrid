@@ -49,6 +49,10 @@ import { TradePersonReportingController } from './controllers/trade-person-repor
 import { TradePersonReportingService } from './services/trade-person-reporting.service';
 import { HomeOwnerReportingController } from './controllers/home-owner-reporting.controller';
 import { HomeOwnerReportingService } from './services/home-owner-reporting.service';
+import { AdminReportingService } from './services/admin-reporting.service';
+import { AdminReviewService } from './services/admin-review.service';
+import { AdminReportingController } from './controllers/admin-reporting.controller';
+import { AdminReviewsController } from './controllers/admin-reviews.controller';
 import { SettingsModule } from '../settings/settings.module';
 import { PlatformConfigModule } from '../platform-config/platform-config.module';
 
@@ -96,6 +100,8 @@ import { PlatformConfigModule } from '../platform-config/platform-config.module'
         JobRequestQuotationService,
         TradePersonReportingService,
         HomeOwnerReportingService,
+        AdminReportingService,
+        AdminReviewService,
     ],
     controllers: [
         JobsController,
@@ -110,6 +116,8 @@ import { PlatformConfigModule } from '../platform-config/platform-config.module'
         AdminComplaintController,
         TradePersonReportingController,
         HomeOwnerReportingController,
+        AdminReportingController,
+        AdminReviewsController,
     ],
     exports: [JobsService, JobTypeRepository],
 })

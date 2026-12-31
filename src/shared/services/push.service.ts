@@ -22,8 +22,9 @@ export class PushService {
     heading: string,
     message: string,
     data?: Record<string, any>,
+    appName?: string,
   ) {
-    return this.provider.sendToDeviceIds(deviceIds, { heading, message, data });
+    return this.provider.sendToDeviceIds(deviceIds, { heading, message, data }, appName);
   }
 
   async sendToDeviceIdsRaw(deviceIds: string[], notification: PushNotification) {

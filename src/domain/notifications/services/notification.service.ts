@@ -6,6 +6,7 @@ import { PushService } from 'src/shared/services/push.service';
 import { NotificationRepository } from '../repositories/notification.repo';
 import { DeviceTokenRepository } from '../repositories/device-token.repo';
 import { Notification, NotificationType } from '../models/notification.model';
+import { user } from 'src/decorators/user.decorator';
 
 export interface CreateNotificationInput {
   userId: string;
@@ -72,7 +73,7 @@ export class NotificationService {
     const tokens = await this.deviceTokenRepo.findByUser(userId, userType);
     const deviceIds = tokens.map((t) => t.token);
     if (deviceIds.length === 0) return;
-    await this.pushService.sendToDeviceIds(deviceIds, heading, message, data);
+    await this.pushService.sendToDeviceIds(deviceIds, heading, message, data, userType === 'TRADESPERSON' ? 'tradePerson' : 'tradeResident');
   }
 
   async registerDeviceToken(

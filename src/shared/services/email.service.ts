@@ -37,7 +37,7 @@ export class EmailService {
   private readonly useResend: boolean;
 
   constructor(private readonly configService: ConfigService) {
-    this.nodeEnv = this.configService.getOrThrow<string>('NODE_ENV');
+    this.nodeEnv = this.configService.getOrThrow<string>('APP_ENV');
     this.defaultSender = this.configService.getOrThrow<string>(
       'EMAIL_DEFAULT_SENDER',
     );

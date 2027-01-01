@@ -201,7 +201,7 @@ export class AuthService extends BaseAuthService implements IAuth {
 
     const otp = await this.requestOtp(email, 'RESET_PASSWORD');
     this.eventEmitter.emit('Send.ForgotPassword', {
-      name: user.userName,
+      name: user.userName || email.split('@')[0],
       to: email,
       otp,
       subject: 'TradeExpertsGrid Forgot Password',

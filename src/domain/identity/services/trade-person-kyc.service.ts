@@ -24,6 +24,7 @@ import { ReviewRepository } from '../../jobs/repositories/review.repo';
 import { JobRequestRepository } from '../../jobs/repositories/job-request.repo';
 import { WalletService } from 'src/domain/wallet/services/wallet.service';
 import { TradePersonUserRepository } from '../repositories/trade-person-user.repo';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 
 @Injectable()
 export class TradePersonKycService extends BaseAuthService implements ITradePersonKyc {

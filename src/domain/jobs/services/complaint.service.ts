@@ -4,7 +4,9 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ComplaintRepository } from '../repositories/complaint.repo';
 import { JobRequestRepository } from '../repositories/job-request.repo';
 import { JobRequestQuotationRepository } from '../repositories/job-request-quotation.repo';
@@ -23,9 +25,11 @@ const COMPLAINANT_MODEL_MAP: Record<string, 'HomeOwner' | 'TradePerson'> = {
 @Injectable()
 export class ComplaintService {
   constructor(
+    private readonly configService: ConfigService,
     private readonly complaintRepository: ComplaintRepository,
     private readonly jobRequestRepository: JobRequestRepository,
     private readonly quotationRepository: JobRequestQuotationRepository,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private getComplainantType(userType: UserType): 'HomeOwner' | 'TradePerson' {
@@ -78,6 +82,17 @@ export class ComplaintService {
       photos: dto.photos || [],
       contactEmail: dto.contactEmail,
       contactPhone: dto.contactPhone,
+    });
+
+    // Emit complaint filed event (sends to admin email)
+    this.eventEmitter.emit('Send.ComplaintFiled', {
+      to: this.configService.get<string>('ADMIN_EMAIL') || 'info@tradeexpertsgrid.com',
+      complaintId: complaint._id?.toString() || '',
+      category: dto.category,
+      complainantName: user.userName || 'A user',
+      jobTitle: jobRequest.title || 'Job Request',
+      description: dto.description?.substring(0, 500) || '',
+      cta_url: `${this.configService.get<string>('frontEndLink') || 'https://www.tradeexpertsgrid.com'}/admin/complaints`,
     });
 
     return complaint;

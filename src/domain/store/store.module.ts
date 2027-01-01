@@ -1,7 +1,8 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import { WalletModule } from 'src/domain/wallet/wallet.module';
+import { UserModule } from 'src/domain/identity/user.module';
 import { ProductCategory, ProductCategorySchema } from './models/product-category.model';
 import { Product, ProductSchema } from './models/product.model';
 import { ShippingAddress, ShippingAddressSchema } from './models/shipping-address.model';
@@ -57,6 +58,7 @@ import { AdminOrderController } from './controllers/admin-order.controller';
       { name: DeliveryTracking.name, schema: DeliveryTrackingSchema },
     ]),
     WalletModule,
+    forwardRef(() => UserModule),
   ],
   providers: [
     ConfigService,

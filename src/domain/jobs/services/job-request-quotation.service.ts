@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
 import { randomUUID } from 'crypto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { JobRequestQuotationRepository } from '../repositories/job-request-quotation.repo';
 import { JobRequestRepository } from '../repositories/job-request.repo';
 import { TradePersonKycRepository } from '../../identity/repositories/trade-person-kyc.repo';
@@ -36,6 +37,8 @@ import { NotificationService } from '../../notifications/services/notification.s
 import { UserType } from '../../identity/enums/user-types.enum';
 import { SettingsCheckerService } from 'src/domain/settings/services/settings-checker.service';
 import { PlatformConfigService } from 'src/domain/platform-config/services/platform-config.service';
+import { HomeOwnerRepository } from 'src/domain/identity/repositories/user.repo';
+import { TradePersonUserRepository } from 'src/domain/identity/repositories/trade-person-user.repo';
 
 @Injectable()
 export class JobRequestQuotationService {
@@ -55,8 +58,11 @@ export class JobRequestQuotationService {
     private readonly messagingService: MessagingService,
     private readonly notificationService: NotificationService,
     private readonly configService: ConfigService,
+    private readonly homeOwnerRepo: HomeOwnerRepository,
+    private readonly tradePersonUserRepo: TradePersonUserRepository,
     private readonly settingsChecker: SettingsCheckerService,
     private readonly platformConfigService: PlatformConfigService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private mapTradePerson(tradePerson: any): { _id: string; userName?: string; email?: string; profileAvatar?: string } | null {
@@ -286,6 +292,15 @@ export class JobRequestQuotationService {
 
     await this.jobRequestRepo.update(jobRequestId, {
       status: JobStatus.QUOTATION_SUBMITTED,
+    });
+
+    // Emit quotation received email to homeowner
+    await this.emitJobEmail(jobRequest, 'homeOwner', 'Send.JobQuotationReceived', {
+      jobTitle: jobRequest.title || 'Job Request',
+      quoteId: doc.quoteId,
+      amount: amounts.totalAmount,
+      currency: jobRequest.currency || 'NGN',
+      cta_url: `${this.configService.get<string>('frontEndLink') || 'https://www.tradeexpertsgrid.com'}/jobs/${jobRequestId}/quotations`,
     });
 
     return this.mapToDto(doc);
@@ -572,6 +587,14 @@ export class JobRequestQuotationService {
     }
 
     await this.updateJobRequestTradesperson(jobRequestId, updated.tradePerson.toString());
+
+    // Emit quotation accepted email to tradesperson
+    await this.emitJobEmail(jobRequest, 'tradePerson', 'Send.JobQuotationAccepted', {
+      jobTitle: jobRequest.title || 'Job Request',
+      quoteId: updated.quoteId,
+      amount: updated.totalAmount || 0,
+      currency: jobRequest.currency || 'NGN',
+    });
 
     return this.mapToResponse(updated);
   }
@@ -1103,6 +1126,17 @@ export class JobRequestQuotationService {
 
       // Update profile aggregate stats reactively
       await this.updateProfileStats(quotation.tradePerson.toString());
+
+      // Emit job completed email to tradesperson
+      await this.emitJobEmail(jobRequest, 'tradePerson', 'Send.JobCompleted', {
+        jobTitle: jobRequest.title || 'Job Request',
+        completedAt: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+        amount: quotation.totalAmount || 0,
+        currency: jobRequest.currency || 'NGN',
+        completionMessage: 'The homeowner has marked your job as complete. Payment will be processed according to the release schedule.',
+        cta_url: `${this.configService.get<string>('frontEndLink') || 'https://www.tradeexpertsgrid.com'}/jobs/${jobRequestId}`,
+        cta_text: 'View Job Details',
+      });
     }
 
     return {
@@ -1165,6 +1199,14 @@ export class JobRequestQuotationService {
           },
         });
       }
+
+      // Emit contract started email to homeowner
+      await this.emitJobEmail(jobRequest, 'homeOwner', 'Send.JobContractStarted', {
+        jobTitle: jobRequest.title || 'Job Request',
+        tradePersonName: '',
+        amount: quotation.totalAmount || 0,
+        currency: jobRequest.currency || 'NGN',
+      });
     }
 
     return {
@@ -1527,6 +1569,48 @@ export class JobRequestQuotationService {
   /**
    * Recalculate and persist aggregate profile stats from reviews and completed jobs.
    */
+  /**
+   * Look up the user's email and emit an email event for job-related notifications.
+   */
+  private async emitJobEmail(
+    jobRequest: any,
+    recipient: 'homeOwner' | 'tradePerson',
+    event: string,
+    basePayload: Record<string, any>,
+  ): Promise<void> {
+    try {
+      let email = '';
+      let name = '';
+
+      if (recipient === 'homeOwner') {
+        const user = await this.homeOwnerRepo.findById(jobRequest.createdBy.toString());
+        if (user) {
+          email = user.email;
+          name = user.userName || '';
+        }
+      } else {
+        const tpId = jobRequest.tradespersonId?.toString() || basePayload.tradePersonId;
+        if (tpId) {
+          const user = await this.tradePersonUserRepo.findById(tpId);
+          if (user) {
+            email = user.email;
+            name = user.userName || '';
+          }
+        }
+      }
+
+      if (email) {
+        this.eventEmitter.emit(event, {
+          to: email,
+          name: name || 'Valued Customer',
+          ...basePayload,
+        });
+      }
+    } catch (error) {
+      this.logger.error(`Failed to emit job email event ${event}: ${error.message}`);
+    }
+  }
+
   private async updateProfileStats(tradePersonId: string): Promise<void> {
     try {
       const averageRating = await this.reviewRepo.getAverageRating(tradePersonId);

@@ -298,7 +298,7 @@ export class OrderService {
       const userId = order.user.toString();
       const userType = order.userType;
 
-      if (userType === UserType.HomeOwner || userType === UserType.HomeOwner) {
+      if (userType === UserType.HomeOwner) {
         const user = await this.homeOwnerRepo.findById(userId);
         if (user) {
           email = user.email;
